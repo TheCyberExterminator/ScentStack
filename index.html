@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ScentStack — Fragrance Layering Lab</title>
+<meta name="description" content="ScentStack — discover smart perfume layering combinations from your own collection. Runs fully in your browser. Nothing is uploaded." />
+<style>
+  :root{
+    --bg:#f4f1fb; --bg2:#ece7f8; --panel:#ffffff; --panel2:#faf8ff;
+    --ink:#1d1830; --ink2:#5a5470; --line:#e4def2; --line2:#efeaf9;
+    --accent:#7c4dff; --accent2:#b388ff; --accent-ink:#ffffff;
+    --gold:#c9a227; --good:#2e9e6b; --warn:#e0892b; --bad:#d6453f;
+    --shadow:0 6px 24px rgba(60,40,120,.10); --shadow2:0 2px 8px rgba(60,40,120,.08);
+    --radius:18px; --radius-sm:12px;
+  }
+  html[data-theme="dark"]{
+    --bg:#14101f; --bg2:#0f0c18; --panel:#1d1830; --panel2:#241d3a;
+    --ink:#f1edff; --ink2:#a79fc4; --line:#322a4a; --line2:#28213d;
+    --accent:#9d7bff; --accent2:#7c4dff; --accent-ink:#ffffff;
+    --gold:#e6c463; --good:#46c98a; --warn:#f0a851; --bad:#ff6b63;
+    --shadow:0 8px 30px rgba(0,0,0,.45); --shadow2:0 2px 10px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(160deg,var(--bg),var(--bg2));
+    color:var(--ink); min-height:100vh; -webkit-font-smoothing:antialiased; line-height:1.5;
+  }
+  a{color:var(--accent)}
+  button{font-family:inherit}
+  .app{display:grid; grid-template-columns:248px 1fr; min-height:100vh}
+  /* Sidebar */
+  .side{
+    background:var(--panel); border-right:1px solid var(--line);
+    padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto;
+  }
+  .brand{display:flex; align-items:center; gap:11px; padding:4px 8px 16px}
+  .logo{
+    width:40px; height:40px; border-radius:12px; flex:0 0 auto;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:grid; place-items:center; color:#fff; box-shadow:var(--shadow2);
+  }
+  .logo svg{width:22px;height:22px}
+  .brand b{font-size:1.12rem; letter-spacing:.2px}
+  .brand small{display:block; color:var(--ink2); font-size:.7rem; letter-spacing:1.5px; text-transform:uppercase}
+  .nav{display:flex; flex-direction:column; gap:3px; margin-top:6px}
+  .nav button{
+    display:flex; align-items:center; gap:11px; width:100%; text-align:left;
+    background:transparent; border:0; color:var(--ink2); padding:11px 12px;
+    border-radius:12px; cursor:pointer; font-size:.93rem; font-weight:600; transition:.15s;
+  }
+  .nav button .ic{width:18px; height:18px; flex:0 0 auto; opacity:.85}
+  .nav button:hover{background:var(--panel2); color:var(--ink)}
+  .nav button.active{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; box-shadow:var(--shadow2)}
+  .nav button.active .ic{opacity:1}
+  .side-foot{margin-top:18px; padding:12px 10px; border-top:1px solid var(--line); color:var(--ink2); font-size:.72rem}
+  .theme-toggle{
+    display:flex; align-items:center; gap:8px; width:100%; justify-content:center;
+    background:var(--panel2); border:1px solid var(--line); color:var(--ink);
+    padding:10px; border-radius:12px; cursor:pointer; font-weight:600; font-size:.85rem; margin-bottom:12px;
+  }
+  /* Main */
+  .main{padding:26px 30px 60px; max-width:1180px; width:100%}
+  .topbar{display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:22px}
+  .topbar h1{margin:0; font-size:1.55rem; letter-spacing:.2px}
+  .topbar p{margin:4px 0 0; color:var(--ink2); font-size:.92rem; max-width:640px}
+  .screen{display:none; animation:fade .25s ease}
+  .screen.active{display:block}
+  @keyframes fade{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
+  /* Cards & grid */
+  .grid{display:grid; gap:16px}
+  .g-auto{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+  .g-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px; box-shadow:var(--shadow2)}
+  .card.pad-lg{padding:22px}
+  .stat{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow2)}
+  .stat .k{color:var(--ink2); font-size:.78rem; text-transform:uppercase; letter-spacing:1px; font-weight:700}
+  .stat .v{font-size:1.9rem; font-weight:800; margin-top:6px; letter-spacing:-.5px}
+  .stat .sub{color:var(--ink2); font-size:.8rem; margin-top:2px}
+  .section-title{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:28px 0 12px; flex-wrap:wrap}
+  .section-title h2{margin:0; font-size:1.18rem}
+  .muted{color:var(--ink2)}
+  .small{font-size:.82rem}
+  /* Buttons */
+  .btn{
+    border:1px solid var(--line); background:var(--panel2); color:var(--ink);
+    padding:9px 14px; border-radius:11px; cursor:pointer; font-weight:700; font-size:.86rem; transition:.15s;
+    display:inline-flex; align-items:center; gap:7px;
+  }
+  .btn:hover{border-color:var(--accent2); color:var(--accent)}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border:0; box-shadow:var(--shadow2)}
+  .btn.primary:hover{filter:brightness(1.06); color:#fff}
+  .btn.ghost{background:transparent}
+  .btn.tiny{padding:6px 10px; font-size:.78rem; border-radius:9px}
+  .btn.danger:hover{border-color:var(--bad); color:var(--bad)}
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  /* Fragrance card */
+  .frag{position:relative; display:flex; flex-direction:column; gap:8px}
+  .frag .top{display:flex; justify-content:space-between; gap:8px; align-items:flex-start}
+  .frag h3{margin:0; font-size:1.02rem; line-height:1.25; word-break:break-word}
+  .frag .brand{color:var(--ink2); font-size:.8rem; font-weight:600}
+  .chips{display:flex; flex-wrap:wrap; gap:5px}
+  .chip{font-size:.7rem; font-weight:700; padding:3px 9px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); color:var(--ink2)}
+  .chip.fam{color:#fff; border:0}
+  .frag .meta{display:flex; gap:12px; flex-wrap:wrap; color:var(--ink2); font-size:.76rem; margin-top:2px}
+  .frag .acts{display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:8px}
+  .badge{font-size:.66rem; font-weight:800; letter-spacing:.5px; text-transform:uppercase; padding:3px 8px; border-radius:7px}
+  .badge.own{background:rgba(46,158,107,.16); color:var(--good)}
+  .badge.db{background:rgba(124,77,255,.14); color:var(--accent)}
+  .fav-star{background:none; border:0; cursor:pointer; font-size:1.15rem; line-height:1; color:var(--ink2); padding:2px}
+  .fav-star.on{color:var(--gold)}
+  /* Forms */
+  label.fld{display:block; margin:0 0 12px}
+  label.fld > span{display:block; font-size:.78rem; font-weight:700; color:var(--ink2); margin-bottom:5px; text-transform:uppercase; letter-spacing:.6px}
+  input[type=text], select, textarea{
+    width:100%; padding:10px 12px; border-radius:11px; border:1px solid var(--line);
+    background:var(--panel2); color:var(--ink); font-size:.92rem; font-family:inherit;
+  }
+  input[type=text]:focus, select:focus, textarea:focus{outline:2px solid var(--accent2); outline-offset:1px}
+  textarea{min-height:64px; resize:vertical}
+  input[type=range]{width:100%; accent-color:var(--accent)}
+  .range-row{display:flex; align-items:center; gap:10px}
+  .range-row output{font-weight:800; min-width:18px; text-align:center; color:var(--accent)}
+  .check-grid{display:flex; flex-wrap:wrap; gap:7px}
+  .check{display:inline-flex; align-items:center; gap:6px; background:var(--panel2); border:1px solid var(--line); padding:7px 11px; border-radius:10px; font-size:.82rem; font-weight:600; cursor:pointer}
+  .check input{accent-color:var(--accent); margin:0}
+  .check.sel{border-color:var(--accent); color:var(--accent)}
+  .two-col{display:grid; grid-template-columns:1fr 1fr; gap:0 18px}
+  /* Combo result */
+  .combo{border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); box-shadow:var(--shadow); overflow:hidden}
+  .combo-head{padding:18px 20px; background:linear-gradient(135deg,rgba(124,77,255,.12),rgba(179,136,255,.06)); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:14px; align-items:center; flex-wrap:wrap}
+  .combo-head h3{margin:0; font-size:1.25rem}
+  .combo-head .vibe{color:var(--ink2); font-size:.86rem; margin-top:3px}
+  .score-ring{display:flex; flex-direction:column; align-items:center; gap:2px}
+  .score-num{font-size:2rem; font-weight:900; letter-spacing:-1px; line-height:1}
+  .score-lab{font-size:.66rem; text-transform:uppercase; letter-spacing:1px; color:var(--ink2); font-weight:800}
+  .combo-body{padding:18px 20px; display:grid; gap:16px}
+  .layer-list{display:flex; flex-direction:column; gap:8px}
+  .layer-item{display:flex; gap:11px; align-items:center; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px 12px}
+  .layer-num{width:26px; height:26px; border-radius:8px; flex:0 0 auto; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; font-weight:800; display:grid; place-items:center; font-size:.85rem}
+  .layer-item .nm{font-weight:700; font-size:.92rem}
+  .layer-item .sp{margin-left:auto; font-size:.78rem; color:var(--ink2); font-weight:700; white-space:nowrap}
+  .metrics{display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px}
+  .metric{background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px 12px}
+  .metric .mk{font-size:.68rem; text-transform:uppercase; letter-spacing:.7px; color:var(--ink2); font-weight:800}
+  .metric .mv{font-weight:800; margin-top:3px; font-size:.95rem}
+  .stars{color:var(--gold); letter-spacing:1px; font-size:.95rem}
+  .note-box{border-radius:12px; padding:12px 14px; font-size:.88rem}
+  .note-box.why{background:rgba(46,158,107,.10); border:1px solid rgba(46,158,107,.3)}
+  .note-box.warn{background:rgba(224,137,43,.10); border:1px solid rgba(224,137,43,.32)}
+  .note-box.avoid{background:rgba(214,69,63,.08); border:1px solid rgba(214,69,63,.28)}
+  .note-box b{display:block; margin-bottom:3px; font-size:.74rem; text-transform:uppercase; letter-spacing:.7px}
+  /* Modal */
+  .modal-bg{position:fixed; inset:0; background:rgba(20,14,30,.55); backdrop-filter:blur(3px); display:none; align-items:flex-start; justify-content:center; padding:30px 16px; z-index:50; overflow:auto}
+  .modal-bg.open{display:flex}
+  .modal{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); width:100%; max-width:600px; box-shadow:var(--shadow); padding:22px}
+  .modal h3{margin:0 0 16px}
+  .modal-foot{display:flex; gap:10px; justify-content:flex-end; margin-top:8px; flex-wrap:wrap}
+  /* toast */
+  .toast{position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--ink); color:var(--bg); padding:12px 20px; border-radius:12px; font-weight:700; font-size:.88rem; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:.3s; z-index:80}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  .empty{text-align:center; padding:46px 20px; color:var(--ink2)}
+  .empty .big{font-size:2.4rem; margin-bottom:8px}
+  .privacy{display:flex; gap:9px; align-items:flex-start; background:var(--panel2); border:1px dashed var(--line); border-radius:12px; padding:11px 14px; font-size:.82rem; color:var(--ink2); margin-top:14px}
+  .toolbar{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px}
+  .toolbar input[type=text], .toolbar select{width:auto; min-width:150px; flex:1 1 auto; max-width:280px}
+  .legend{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  details.acc{border:1px solid var(--line); border-radius:12px; padding:4px 14px; background:var(--panel2); margin-bottom:10px}
+  details.acc summary{cursor:pointer; font-weight:700; padding:10px 0; list-style:none}
+  details.acc summary::-webkit-details-marker{display:none}
+  details.acc summary::before{content:"＋ "; color:var(--accent); font-weight:800}
+  details.acc[open] summary::before{content:"－ "}
+  .kv{display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid var(--line2); font-size:.88rem}
+  .kv:last-child{border-bottom:0}
+  .mobile-only{display:none}
+  /* Responsive */
+  @media(max-width:880px){
+    .app{grid-template-columns:1fr}
+    .side{position:sticky; top:0; height:auto; z-index:30; border-right:0; border-bottom:1px solid var(--line); padding:12px}
+    .brand{padding:4px 6px 10px}
+    .nav{flex-direction:row; overflow-x:auto; gap:6px; padding-bottom:4px}
+    .nav button{flex:0 0 auto; padding:9px 12px}
+    .nav button span.lbl{white-space:nowrap}
+    .side-foot{display:none}
+    .theme-toggle{margin:0; width:auto; flex:0 0 auto}
+    .nav-wrap{display:flex; gap:10px; align-items:center}
+    .main{padding:20px 16px 60px}
+    .two-col{grid-template-columns:1fr}
+  }
+  @media(max-width:560px){
+    .topbar h1{font-size:1.3rem}
+    .combo-head{flex-direction:row}
+    .metrics{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="side">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3l2 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3z"/><path d="M9 13h6"/></svg>
+      </div>
+      <div><b>ScentStack</b><small>Layering Lab</small></div>
+    </div>
+    <div class="nav-wrap">
+      <nav class="nav" id="nav" aria-label="Primary"></nav>
+    </div>
+    <div class="side-foot">
+      <button class="theme-toggle" id="themeBtn" type="button"><span id="themeIcon">🌙</span><span id="themeLbl">Dark mode</span></button>
+      <div>🔒 Your collection stays in your browser. Nothing is uploaded.</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <!-- DASHBOARD -->
+    <section class="screen active" id="screen-dashboard" tabindex="-1">
+      <div class="topbar">
+        <div><h1>Dashboard</h1><p>Welcome to your layering lab. Build smart perfume combinations from your own collection — scored for occasion, season, projection, and clash risk.</p></div>
+        <button class="btn primary" id="quickRandom" type="button">🎲 Quick random combo</button>
+      </div>
+      <div class="grid g-stats" id="statRow"></div>
+      <div class="section-title"><h2>Best combos for you</h2><span class="muted small">Auto-generated from your owned fragrances</span></div>
+      <div class="grid g-auto" id="bestCombos"></div>
+      <div class="privacy">🔒 <div><b>Private by design.</b> Everything you add or save lives only in this browser via local storage. No account, no backend, no upload.</div></div>
+    </section>
+
+    <!-- MY COLLECTION -->
+    <section class="screen" id="screen-collection" tabindex="-1">
+      <div class="topbar">
+        <div><h1>My Collection</h1><p>The fragrances you own. Add, edit, favourite, or remove — used by the Layering Lab and Combo Generator.</p></div>
+        <button class="btn primary" id="addFragBtn" type="button">＋ Add fragrance</button>
+      </div>
+      <div class="toolbar">
+        <input type="text" id="colSearch" placeholder="Search by name, brand or note…" aria-label="Search collection" />
+        <select id="colFilter" aria-label="Filter collection">
+          <option value="all">All fragrances</option>
+          <option value="fav">★ Favourites</option>
+          <option value="bujairami">Bujairami</option>
+          <option value="designer">Designer</option>
+          <option value="niche">Niche</option>
+        </select>
+        <select id="colSort" aria-label="Sort collection">
+          <option value="name">Sort: Name</option>
+          <option value="strength">Sort: Strength</option>
+          <option value="office">Sort: Office-safe</option>
+        </select>
+      </div>
+      <div class="grid g-auto" id="collectionGrid"></div>
+    </section>
+
+    <!-- LAYERING LAB -->
+    <section class="screen" id="screen-lab" tabindex="-1">
+      <div class="topbar">
+        <div><h1>Layering Lab</h1><p>Hand-pick 2–3 fragrances and a context. ScentStack scores the blend and gives you a full spray guide, why it works, and when to skip it.</p></div>
+      </div>
+      <div class="grid" style="grid-template-columns:minmax(280px,360px) 1fr; align-items:start; gap:18px">
+        <div class="card pad-lg">
+          <label class="fld"><span>Base fragrance</span><select id="labBase"></select></label>
+          <label class="fld"><span>Second fragrance</span><select id="labSecond"></select></label>
+          <label class="fld"><span>Third fragrance (optional)</span><select id="labThird"><option value="">— none —</option></select></label>
+          <label class="fld"><span>Occasion</span><select id="labOccasion"></select></label>
+          <label class="fld"><span>Season / weather</span><select id="labSeason"></select></label>
+          <label class="fld"><span>Desired vibe</span><select id="labVibe"></select></label>
+          <button class="btn primary" id="labGenerate" type="button" style="width:100%; justify-content:center">⚗️ Generate combo</button>
+        </div>
+        <div id="labResult"><div class="card empty"><div class="big">⚗️</div><div>Pick your fragrances and hit <b>Generate combo</b>.</div></div></div>
+      </div>
+    </section>
+
+    <!-- COMBO GENERATOR -->
+    <section class="screen" id="screen-generator" tabindex="-1">
+      <div class="topbar">
+        <div><h1>Combo Generator</h1><p>Tell ScentStack the mood and it scans every pairing in your collection to surface the best-scoring blends.</p></div>
+      </div>
+      <div class="card pad-lg" style="margin-bottom:18px">
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; align-items:end">
+          <label class="fld" style="margin:0"><span>Mode</span>
+            <select id="genMode">
+              <option value="balanced">Smart balanced</option>
+              <option value="office">🏢 Office-safe</option>
+              <option value="date">🌹 Date night</option>
+              <option value="beast">🔥 Beast mode</option>
+              <option value="fresh">💧 Fresh daytime</option>
+              <option value="winter">❄️ Winter warm</option>
+              <option value="summer">☀️ Summer fresh</option>
+            </select>
+          </label>
+          <label class="fld" style="margin:0"><span>Occasion</span><select id="genOccasion"></select></label>
+          <label class="fld" style="margin:0"><span>Season</span><select id="genSeason"></select></label>
+          <label class="fld" style="margin:0"><span>Combo size</span>
+            <select id="genSize"><option value="2">2 fragrances</option><option value="3">3 fragrances</option><option value="mix">Mix of 2 &amp; 3</option></select>
+          </label>
+          <button class="btn primary" id="genRun" type="button" style="justify-content:center; height:42px">✨ Generate</button>
+        </div>
+      </div>
+      <div class="grid g-auto" id="genResults"></div>
+    </section>
+
+    <!-- SAVED COMBOS -->
+    <section class="screen" id="screen-saved" tabindex="-1">
+      <div class="topbar">
+        <div><h1>Saved Combos</h1><p>Your favourite blends, stored locally. Copy them to clipboard or export the whole list.</p></div>
+        <div class="row">
+          <button class="btn" id="savedExport" type="button">⬇ Export all</button>
+          <button class="btn danger" id="savedClear" type="button">Clear all</button>
+        </div>
+      </div>
+      <div class="grid g-auto" id="savedGrid"></div>
+    </section>
+
+    <!-- DATABASE -->
+    <section class="screen" id="screen-database" tabindex="-1">
+      <div class="topbar">
+        <div><h1>Fragrance Database</h1><p>A reference library of Bujairami, designer and niche fragrances with layering profiles. Add any to your collection.</p></div>
+      </div>
+      <div class="toolbar">
+        <input type="text" id="dbSearch" placeholder="Search the database…" aria-label="Search database" />
+        <select id="dbFilter" aria-label="Filter database">
+          <option value="all">All houses</option>
+          <option value="bujairami">Bujairami</option>
+          <option value="designer">Designer</option>
+          <option value="niche">Niche</option>
+        </select>
+        <select id="dbFam" aria-label="Filter by family"><option value="all">All families</option></select>
+      </div>
+      <div class="grid g-auto" id="databaseGrid"></div>
+    </section>
+
+    <!-- RESEARCH NOTES -->
+    <section class="screen" id="screen-research" tabindex="-1">
+      <div class="topbar">
+        <div><h1>Research Notes</h1><p>The layering science behind the scoring engine — distilled from fragrance communities and house data.</p></div>
+      </div>
+      <div id="researchBody"></div>
+    </section>
+
+    <!-- EXPORT -->
+    <section class="screen" id="screen-export" tabindex="-1">
+      <div class="topbar">
+        <div><h1>Export &amp; Data</h1><p>Back up or move your data. Everything is plain text — yours to keep.</p></div>
+      </div>
+      <div class="grid g-auto">
+        <div class="card">
+          <h3 style="margin:0 0 6px">Saved combos</h3>
+          <p class="muted small" style="margin:0 0 12px">Download every saved combo as a readable text file or JSON.</p>
+          <div class="row"><button class="btn primary" id="expCombosTxt" type="button">⬇ Text (.txt)</button><button class="btn" id="expCombosJson" type="button">⬇ JSON</button><button class="btn" id="expCombosCopy" type="button">📋 Copy</button></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 6px">My collection</h3>
+          <p class="muted small" style="margin:0 0 12px">Export your collection so you can restore it on another device.</p>
+          <div class="row"><button class="btn primary" id="expColJson" type="button">⬇ JSON</button><button class="btn" id="expColCopy" type="button">📋 Copy</button></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 6px">Restore collection</h3>
+          <p class="muted small" style="margin:0 0 12px">Paste a previously exported collection JSON to import it.</p>
+          <textarea id="importBox" placeholder='Paste collection JSON here…'></textarea>
+          <div class="row" style="margin-top:10px"><button class="btn primary" id="importBtn" type="button">⬆ Import</button></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 6px">Reset app</h3>
+          <p class="muted small" style="margin:0 0 12px">Wipe your collection and saved combos, then reload the original seed list.</p>
+          <button class="btn danger" id="resetBtn" type="button">♻ Reset everything</button>
+        </div>
+      </div>
+      <div class="privacy">🔒 <div><b>Your fragrance collection stays in your browser. Nothing is uploaded.</b> Exports are generated locally on your device.</div></div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal" id="modalCard" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   ScentStack — single-file fragrance layering app
+   All data stays in localStorage. No backend, no network.
+   ============================================================ */
+
+/* ---------- Family metadata ---------- */
+var FAMILIES = {
+  freshCitrus:{label:"Fresh Citrus", emoji:"🍋", color:"#d8a200"},
+  aquatic:{label:"Aquatic", emoji:"🌊", color:"#2c8fd6"},
+  blue:{label:"Blue / Clean", emoji:"💙", color:"#4f6bd6"},
+  fruitySweet:{label:"Fruity Sweet", emoji:"🍑", color:"#e0648a"},
+  vanillaSweet:{label:"Vanilla Sweet", emoji:"🍦", color:"#c79a5b"},
+  amber:{label:"Amber", emoji:"🟠", color:"#cf7d2b"},
+  oud:{label:"Oud", emoji:"🪵", color:"#7a4a2b"},
+  woody:{label:"Woody", emoji:"🌲", color:"#5d7a4a"},
+  spicy:{label:"Spicy", emoji:"🌶️", color:"#c0492f"},
+  musky:{label:"Musky", emoji:"🤍", color:"#9aa0ad"},
+  leather:{label:"Leather", emoji:"🧥", color:"#6b4226"},
+  tobacco:{label:"Tobacco", emoji:"🚬", color:"#8a6d3b"},
+  gourmand:{label:"Gourmand", emoji:"🍮", color:"#b5673e"},
+  floral:{label:"Floral", emoji:"🌸", color:"#d36fb0"},
+  green:{label:"Green", emoji:"🌿", color:"#4f9e6a"},
+  powdery:{label:"Powdery", emoji:"💨", color:"#a78bb5"}
+};
+var FAMILY_KEYS = Object.keys(FAMILIES);
+
+var SEASONS = ["spring","summer","autumn","winter"];
+var OCCASIONS = ["office","date night","casual day","night out","wedding","gym","summer day","winter night","family event","business meeting","everyday"];
+var VIBES = ["fresh","clean","rich","sweet","masculine","professional","loud","smooth","sexy","warm","aquatic","oud-heavy","compliment getter"];
+
+/* ---------- Helpers ---------- */
+function slug(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"");}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+function clamp(n,a,b){return Math.max(a,Math.min(b,n));}
+function uniq(a){var o={},r=[];for(var i=0;i<a.length;i++){if(!o[a[i]]){o[a[i]]=1;r.push(a[i]);}}return r;}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];});}
+
+/* Builder: F(name,brand,type,owned,families,[sweet,fresh,warm,oud,woody],[strength,proj,long,office],seasons,occasions,notes) */
+function F(name,brand,type,owned,fam,ax,pf,seas,occ,notes){
+  return {id:slug(name),name:name,brand:brand,type:type,seedOwned:owned,families:fam,
+    sweet:ax[0],fresh:ax[1],warm:ax[2],oud:ax[3],woody:ax[4],
+    strength:pf[0],projection:pf[1],longevity:pf[2],office:pf[3],
+    seasons:seas,occasions:occ,notes:notes,fav:false};
+}
+
+/* ---------- Master database (seed) ---------- */
+var DATABASE = [
+  /* Bujairami — owned */
+  F("Perfect Life","Bujairami","bujairami",true,["freshCitrus","fruitySweet","aquatic"],[3,4,1,0,1],[3,3,3,4],["spring","summer"],["office","casual day","summer day","gym","everyday"],"Bright citrus & fruity-fresh, mandarin and sun (inspired by LV Afternoon Swim)."),
+  F("Underworld","Bujairami","bujairami",true,["amber","woody","spicy"],[2,1,4,2,3],[4,4,4,2],["autumn","winter"],["night out","date night","winter night"],"Dark amber, smoky woods and spice."),
+  F("Waves","Bujairami","bujairami",true,["aquatic","blue","freshCitrus"],[1,5,0,0,1],[3,3,3,5],["spring","summer"],["office","casual day","gym","summer day","everyday"],"Salty marine freshness over clean citrus."),
+  F("Extra Pulse","Bujairami","bujairami",true,["freshCitrus","woody","floral"],[2,4,2,0,3],[3,3,3,4],["spring","autumn"],["office","business meeting","date night","everyday"],"Fresh citrus, orange blossom and clean woods (inspired by YSL MYSLF)."),
+  F("Cracka","Bujairami","bujairami",true,["fruitySweet","gourmand"],[4,2,2,0,1],[3,3,3,3],["autumn","winter"],["casual day","night out","everyday"],"Playful fruity-sweet candied blend."),
+  F("Ice","Bujairami","bujairami",true,["aquatic","freshCitrus","blue"],[1,5,0,0,1],[3,3,3,5],["spring","summer"],["gym","summer day","office","casual day"],"Icy mint and cool aquatic freshness."),
+  F("The Rock","Bujairami","bujairami",true,["amber","spicy","vanillaSweet"],[4,1,4,0,2],[4,4,4,2],["autumn","winter"],["date night","night out","winter night"],"Cardamom, chestnut, vanilla and amber (inspired by Stronger With You Intensely)."),
+  F("Frezz","Bujairami","bujairami",true,["freshCitrus","green","aquatic"],[1,5,0,0,1],[2,2,2,5],["spring","summer"],["gym","office","casual day","summer day"],"Zesty citrus with crisp green freshness."),
+  F("Fortune","Bujairami","bujairami",true,["amber","woody","spicy"],[2,2,4,1,3],[4,4,4,3],["autumn","winter"],["business meeting","date night","winter night","everyday"],"Warm amber, spice and polished woods."),
+  F("Emperor","Bujairami","bujairami",true,["fruitySweet","woody","spicy"],[3,3,3,0,3],[4,4,4,3],["spring","autumn"],["date night","night out","business meeting","everyday"],"Pineapple, grapefruit and smoky woods (inspired by Aventus Absolu)."),
+  F("Lucky","Bujairami","bujairami",true,["fruitySweet","vanillaSweet","gourmand"],[4,2,2,0,1],[3,3,3,3],["autumn","winter"],["casual day","night out","everyday"],"Sweet fruity vanilla — easy and fun."),
+  F("Glorious","Bujairami","bujairami",true,["fruitySweet","gourmand","vanillaSweet"],[5,2,2,0,1],[4,4,4,2],["autumn","winter"],["night out","date night","casual day"],"Juicy fruit and candied sweetness — a crowd favourite."),
+  F("Ace","Bujairami","bujairami",true,["freshCitrus","aquatic","woody"],[2,4,1,0,2],[3,3,3,4],["spring","summer"],["gym","office","casual day","summer day","everyday"],"Sporty citrus over clean woods."),
+  F("Party Monster","Bujairami","bujairami",true,["fruitySweet","vanillaSweet","gourmand"],[5,2,3,0,1],[5,5,4,1],["autumn","winter"],["night out","date night"],"Pear, lavender and vanilla — loud and very sweet."),
+  F("Mafia Boss","Bujairami","bujairami",true,["amber","spicy","gourmand","tobacco"],[4,1,5,1,2],[5,5,5,1],["autumn","winter"],["night out","date night","winter night"],"Boozy rum, spice and smoky amber (inspired by Clive Christian Blonde Amber)."),
+  F("Hectic","Bujairami","bujairami",true,["freshCitrus","green","woody"],[1,5,1,0,2],[4,4,3,4],["spring","summer"],["office","business meeting","casual day","summer day","everyday"],"Citron, bergamot, ginger and black tea (inspired by LV Imagination)."),
+  F("Lavish Life","Bujairami","bujairami",true,["amber","vanillaSweet","woody"],[4,1,4,1,2],[4,4,4,2],["autumn","winter"],["date night","night out","winter night"],"Rich amber, vanilla and warm woods."),
+  F("Madness","Bujairami","bujairami",true,["oud","amber","woody"],[2,0,4,5,3],[5,5,5,1],["autumn","winter"],["night out","winter night","date night"],"Deep oud, raspberry, incense and amber (inspired by LV Ombre Nomade)."),
+  /* Other owned — designer / niche / middle-eastern */
+  F("Al Haramain Amber Oud Gold","Al Haramain","niche",true,["amber","oud","woody"],[3,2,4,3,3],[5,5,5,2],["autumn","winter"],["night out","date night","winter night","everyday"],"Amber and oud wrapped in a glowing citrus-amber accord."),
+  F("Al Haramain Amber Oud Gold Edition Extreme","Al Haramain","niche",true,["amber","oud","woody"],[3,2,5,4,3],[5,5,5,1],["autumn","winter"],["night out","winter night"],"Intensified amber-oud — sweet, dense and heavy."),
+  F("PDM Layton","Parfums de Marly","niche",true,["vanillaSweet","spicy","fruitySweet","floral"],[4,2,3,0,2],[4,4,4,2],["autumn","winter"],["date night","night out","business meeting","winter night"],"Apple, lavender, vanilla and spice — elegant powerhouse."),
+  F("PDM Dark Blue","Parfums de Marly","niche",true,["woody","spicy","amber"],[2,2,3,0,3],[3,3,4,3],["autumn","winter"],["date night","business meeting","everyday"],"Dark plum, woods and spice."),
+  F("Bleu de Chanel","Chanel","designer",true,["blue","woody","freshCitrus"],[1,4,2,0,3],[4,4,4,4],["spring","summer","autumn","winter"],["office","business meeting","date night","everyday","night out"],"Citrus, incense and cedar — the versatile blue benchmark."),
+  F("Terre d'Hermes","Hermes","designer",true,["woody","freshCitrus","green"],[1,4,2,0,4],[4,3,4,4],["spring","autumn"],["office","business meeting","casual day","everyday"],"Orange, flint, vetiver and cedar — mineral and refined."),
+  F("Azzaro Chrome","Azzaro","designer",true,["freshCitrus","aquatic","musky"],[1,5,1,0,1],[2,2,2,5],["spring","summer"],["office","gym","casual day","summer day","everyday"],"Clean citrus over soapy musk."),
+  F("Acqua Di Gio","Giorgio Armani","designer",true,["aquatic","freshCitrus","blue"],[1,5,1,0,1],[3,3,3,5],["spring","summer"],["office","casual day","gym","summer day","everyday"],"Marine and citrus — the definitive aquatic."),
+  F("Mont Blanc Explorer","Mont Blanc","designer",true,["woody","fruitySweet","freshCitrus"],[2,3,2,0,4],[4,4,4,4],["spring","autumn"],["office","business meeting","casual day","everyday","date night"],"Bergamot, vetiver and leathery woods — Aventus-style."),
+  F("I Am King","Sean John","designer",true,["spicy","woody","fruitySweet"],[3,2,3,0,2],[3,3,3,3],["autumn","winter"],["casual day","night out","everyday"],"Spicy, fruity and warm woods."),
+  F("CK Free","Calvin Klein","designer",true,["woody","spicy","green"],[2,2,3,0,3],[3,3,3,3],["autumn","winter"],["casual day","everyday","night out"],"Cardamom and warm woods."),
+  F("Gucci Guilty","Gucci","designer",true,["floral","fruitySweet","amber"],[3,2,3,0,2],[3,3,3,3],["spring","autumn"],["date night","casual day","everyday","night out"],"Pink pepper, lavender and amber."),
+  F("Nautica Voyage","Nautica","designer",true,["aquatic","green","freshCitrus"],[2,5,1,0,1],[3,3,3,5],["spring","summer"],["gym","office","casual day","summer day","everyday"],"Apple, water and cedar — the budget fresh hero."),
+  F("Mankind","Kenneth Cole","designer",true,["spicy","woody","green"],[2,3,3,0,3],[3,3,3,3],["spring","autumn"],["casual day","business meeting","everyday"],"Herbal, spicy and woody."),
+  F("JPG Le Male","Jean Paul Gaultier","designer",true,["powdery","vanillaSweet","floral"],[3,3,3,0,1],[4,4,4,2],["autumn","winter"],["date night","night out","everyday"],"Lavender, mint and vanilla — the barbershop sweet classic."),
+  F("JPG Ultra Male","Jean Paul Gaultier","designer",true,["fruitySweet","vanillaSweet","gourmand"],[5,2,3,0,1],[5,5,5,1],["autumn","winter"],["night out","date night"],"Pear, lavender, blackcurrant and vanilla — a sweet beast."),
+  F("Silver Scent","Jacques Bogart","designer",true,["freshCitrus","woody","green"],[1,4,2,0,3],[3,3,3,4],["spring","autumn"],["office","business meeting","casual day","everyday"],"Aromatic fresh over soapy woods."),
+  F("Silver Scent Deep","Jacques Bogart","designer",true,["woody","spicy","amber"],[2,3,3,0,3],[3,3,3,3],["autumn","winter"],["business meeting","date night","everyday"],"Deeper aromatic woods with spice."),
+  F("Gucci Pour Homme","Gucci","designer",true,["woody","powdery","spicy"],[1,1,3,1,4],[3,3,4,3],["autumn","winter"],["business meeting","date night","winter night"],"Incense, violet and leathery woods — the cult 2003 vintage."),
+  F("Invictus","Paco Rabanne","designer",true,["aquatic","freshCitrus","fruitySweet"],[3,4,1,0,1],[3,3,3,3],["spring","summer"],["gym","casual day","night out","summer day","everyday"],"Grapefruit, marine and sweet woody base."),
+  F("Malik Al Tayoor","Lattafa","niche",true,["oud","woody","spicy"],[2,2,3,3,3],[4,4,4,2],["autumn","winter"],["night out","date night","winter night"],"Saffron, oud and woods."),
+  F("Louis Vuitton Imagination","Louis Vuitton","niche",true,["freshCitrus","woody","green"],[1,5,1,0,2],[4,4,4,4],["spring","summer","autumn"],["office","business meeting","date night","casual day","everyday"],"Citron, ginger, black tea and ambrox — premium fresh."),
+  F("Louis Vuitton Ombre Nomade","Louis Vuitton","niche",true,["oud","amber","woody"],[2,1,4,5,3],[5,5,5,1],["autumn","winter"],["night out","winter night","date night"],"Oud, raspberry and incense — the oud benchmark."),
+  F("Who Is Elijah Wall Street","Who Is Elijah","niche",true,["woody","amber","musky"],[2,2,3,1,3],[3,3,4,3],["autumn","winter"],["business meeting","date night","everyday"],"Unisex amber-woods with a touch of oud (Australian niche)."),
+  F("L'Aventure","Al Haramain","niche",true,["fruitySweet","woody","freshCitrus"],[3,3,2,0,3],[4,4,4,3],["spring","autumn"],["date night","business meeting","casual day","everyday","night out"],"Pineapple, oakmoss and woods — Aventus-style."),
+  /* Reference big names — not owned */
+  F("Dior Sauvage","Dior","designer",false,["freshCitrus","spicy","amber"],[2,4,3,0,2],[4,4,4,3],["spring","autumn","winter"],["office","date night","night out","everyday","business meeting"],"Bergamot, pepper and ambroxan — the modern crowd-pleaser."),
+  F("Creed Aventus","Creed","niche",false,["fruitySweet","woody","spicy"],[3,3,3,0,4],[4,4,4,3],["spring","autumn"],["date night","business meeting","night out","everyday"],"Pineapple, birch and smoky woods — the compliment king."),
+  F("Tom Ford Ombre Leather","Tom Ford","niche",false,["leather","floral","amber"],[2,1,4,1,2],[4,4,4,2],["autumn","winter"],["date night","night out","winter night"],"Leather, jasmine and amber."),
+  F("Tom Ford Oud Wood","Tom Ford","niche",false,["oud","woody","spicy"],[2,1,3,4,4],[3,3,4,3],["autumn","winter"],["date night","business meeting","winter night","night out"],"Smooth oud, sandalwood and spice — the approachable oud."),
+  F("Tom Ford Tobacco Vanille","Tom Ford","niche",false,["tobacco","vanillaSweet","gourmand","spicy"],[5,0,5,0,2],[5,5,5,1],["winter"],["winter night","night out","date night"],"Tobacco, vanilla and spice — a cosy cold-weather bomb."),
+  F("MFK Baccarat Rouge 540","Maison Francis Kurkdjian","niche",false,["amber","vanillaSweet","floral"],[4,1,4,0,2],[4,4,5,2],["autumn","winter"],["night out","date night","winter night","everyday"],"Saffron, amber and cedar — the sweet, airy signature scent."),
+  F("PDM Herod","Parfums de Marly","niche",false,["tobacco","vanillaSweet","spicy"],[4,1,4,0,2],[4,4,4,2],["autumn","winter"],["winter night","night out","date night"],"Cinnamon, tobacco and vanilla."),
+  F("YSL Y EDP","Yves Saint Laurent","designer",false,["freshCitrus","woody","green"],[2,4,2,0,3],[3,3,3,4],["spring","autumn"],["office","business meeting","casual day","everyday","date night"],"Sage, apple and woods — clean and modern."),
+  F("YSL La Nuit de L'Homme","Yves Saint Laurent","designer",false,["spicy","floral","woody"],[3,2,3,0,2],[3,3,3,3],["spring","autumn","winter"],["date night","night out","business meeting","everyday"],"Cardamom, lavender and cedar — the date-night classic."),
+  F("Armani Code","Giorgio Armani","designer",false,["vanillaSweet","spicy","woody"],[4,2,3,0,2],[3,3,3,3],["autumn","winter"],["date night","night out","business meeting","everyday"],"Tonka, olive blossom — warm and seductive."),
+  F("Versace Dylan Blue","Versace","designer",false,["aquatic","woody","freshCitrus"],[2,4,2,0,3],[4,4,4,4],["spring","summer","autumn"],["office","casual day","date night","everyday","night out"],"Aquatic, bergamot and ambrox woods."),
+  F("Versace Eros","Versace","designer",false,["vanillaSweet","freshCitrus","gourmand"],[4,3,2,0,2],[4,4,4,2],["spring","autumn","winter"],["night out","date night","casual day","everyday"],"Mint, green apple, vanilla and tonka."),
+  F("Azzaro Wanted","Azzaro","designer",false,["spicy","freshCitrus","woody"],[2,3,3,0,3],[3,3,3,3],["spring","autumn"],["casual day","business meeting","night out","everyday"],"Lemon, ginger, cardamom and woods."),
+  F("Lattafa Khamrah","Lattafa","niche",false,["gourmand","spicy","vanillaSweet","amber"],[5,0,5,1,2],[5,5,5,1],["autumn","winter"],["winter night","night out","date night"],"Dates, cinnamon and vanilla — a spicy gourmand bomb."),
+  F("Lattafa Asad","Lattafa","niche",false,["amber","spicy","gourmand"],[3,3,4,0,2],[4,4,4,2],["autumn","winter"],["night out","date night","everyday"],"Pineapple, pepper and ambroxan — Sauvage Elixir vibe."),
+  F("Club de Nuit Intense Man","Armaf","niche",false,["fruitySweet","woody","spicy"],[3,3,3,0,4],[5,5,4,2],["spring","autumn","winter"],["night out","date night","business meeting","everyday"],"Pineapple, birch and smoke — the Aventus beast clone."),
+  F("Rasasi Hawas","Rasasi","niche",false,["aquatic","fruitySweet","woody"],[3,4,2,0,3],[4,4,4,3],["spring","summer","autumn"],["office","casual day","night out","everyday","summer day"],"Aquatic, apple and ambergris woods."),
+  F("Dior Sauvage Elixir","Dior","designer",false,["spicy","amber","woody"],[3,2,5,0,3],[5,5,5,1],["autumn","winter"],["winter night","night out","date night"],"Cinnamon, lavender, licorice and ambrox — a spicy beast."),
+  F("Paco Rabanne 1 Million","Paco Rabanne","designer",false,["spicy","amber","leather"],[3,2,4,0,2],[4,4,4,2],["autumn","winter"],["night out","date night","winter night"],"Grapefruit, cinnamon, leather and amber."),
+  F("Paco Rabanne Phantom","Paco Rabanne","designer",false,["freshCitrus","vanillaSweet","green"],[3,4,2,0,1],[3,3,3,3],["spring","summer"],["casual day","night out","gym","everyday"],"Lemon, lavender and vanilla — a fun fresh-sweet."),
+  F("Prada L'Homme","Prada","designer",false,["powdery","floral","musky"],[2,3,2,0,2],[3,3,3,4],["spring","autumn"],["office","business meeting","date night","everyday"],"Iris, neroli and amber — clean and elegant."),
+  F("Chanel Allure Homme Sport","Chanel","designer",false,["freshCitrus","aquatic","woody"],[1,4,2,0,2],[3,3,3,4],["spring","summer","autumn"],["office","casual day","gym","everyday","summer day"],"Citrus, pepper and cedar — clean and versatile."),
+  F("D&G The One","Dolce & Gabbana","designer",false,["spicy","tobacco","amber"],[3,2,4,0,2],[3,3,3,3],["autumn","winter"],["date night","business meeting","winter night","everyday"],"Tobacco, ginger and amber — warm and classy."),
+  F("Valentino Uomo Intense","Valentino","designer",false,["vanillaSweet","powdery","woody"],[4,1,3,0,2],[4,4,4,2],["autumn","winter"],["date night","night out","winter night"],"Iris, chocolate and vanilla — a sweet gourmand."),
+  F("Givenchy Gentleman EDP","Givenchy","designer",false,["floral","vanillaSweet","woody"],[3,2,3,0,3],[4,4,4,3],["autumn","winter"],["date night","business meeting","night out","everyday"],"Iris, pear, leather and woods."),
+  F("Carolina Herrera Bad Boy","Carolina Herrera","designer",false,["gourmand","spicy","woody"],[4,2,3,0,2],[3,3,3,2],["autumn","winter"],["night out","date night","casual day"],"Cacao, pepper and tonka — sweet and spicy."),
+  F("212 VIP Black","Carolina Herrera","designer",false,["gourmand","vanillaSweet","floral"],[5,1,3,0,1],[4,4,4,1],["autumn","winter"],["night out","date night"],"Anise and vanilla — a loud club sweet."),
+  F("Montblanc Legend","Mont Blanc","designer",false,["woody","fruitySweet","floral"],[2,3,2,0,2],[3,3,3,4],["spring","autumn"],["office","casual day","date night","everyday"],"Lavender, apple and oakmoss — a clean crowd-pleaser."),
+  F("Dior Homme Intense","Dior","designer",false,["powdery","floral","woody"],[3,1,3,0,3],[4,4,4,2],["autumn","winter"],["date night","business meeting","winter night","night out"],"Iris, cacao and lavender — refined and powdery."),
+  F("Bvlgari Man in Black","Bvlgari","designer",false,["amber","spicy","leather","gourmand"],[4,1,4,0,2],[4,4,4,2],["autumn","winter"],["date night","night out","winter night"],"Rum, tuberose, leather and amber."),
+  F("Initio Oud for Greatness","Initio","niche",false,["oud","spicy","woody"],[2,2,4,4,3],[5,5,5,1],["autumn","winter"],["night out","winter night","date night"],"Oud, saffron and nutmeg — a niche oud bomb."),
+  F("Xerjoff Naxos","Xerjoff","niche",false,["gourmand","tobacco","vanillaSweet"],[5,1,5,0,2],[5,5,5,1],["autumn","winter"],["winter night","night out","date night"],"Honey, tobacco and vanilla — a luxe gourmand."),
+  F("Kilian Angels' Share","Kilian","niche",false,["gourmand","vanillaSweet","spicy"],[5,0,5,0,2],[4,4,4,1],["winter"],["winter night","date night","night out"],"Cognac, cinnamon and tonka — a boozy dessert."),
+  F("Mancera Cedrat Boise","Mancera","niche",false,["freshCitrus","woody","amber"],[3,4,3,0,3],[5,5,5,2],["spring","summer","autumn"],["night out","casual day","date night","everyday","office"],"Lemon, leather and woods — a fresh beast."),
+  F("Lattafa Yara","Lattafa","niche",false,["gourmand","fruitySweet","vanillaSweet","floral"],[5,1,3,0,1],[4,4,4,2],["autumn","winter"],["casual day","night out","date night"],"Orchid, heliotrope and vanilla — a sweet unisex hit."),
+  F("Viktor&Rolf Spicebomb","Viktor&Rolf","designer",false,["spicy","leather","tobacco"],[2,2,4,0,2],[4,4,4,2],["autumn","winter"],["night out","date night","winter night"],"Chili, pepper, tobacco and leather."),
+  F("Spicebomb Extreme","Viktor&Rolf","designer",false,["spicy","tobacco","vanillaSweet","gourmand"],[4,1,5,0,2],[5,5,5,1],["winter"],["winter night","night out","date night"],"Cinnamon, tobacco and vanilla — a warm beast."),
+  F("Nishane Hacivat","Nishane","niche",false,["fruitySweet","woody","green"],[3,3,2,0,4],[4,4,4,3],["spring","autumn"],["business meeting","date night","office","everyday","night out"],"Pineapple, oakmoss and woods — a niche Aventus cousin."),
+  F("PDM Pegasus","Parfums de Marly","niche",false,["vanillaSweet","musky","floral"],[4,2,3,0,2],[4,4,4,3],["spring","autumn","winter"],["date night","business meeting","everyday","night out"],"Almond, vanilla and heliotrope — a creamy crowd-pleaser."),
+  F("PDM Greenley","Parfums de Marly","niche",false,["freshCitrus","green","woody"],[2,4,2,0,3],[4,4,4,4],["spring","autumn"],["office","business meeting","casual day","everyday","date night"],"Bergamot, apple, mint and woods."),
+  F("Mugler A*Men","Mugler","designer",false,["gourmand","vanillaSweet","tobacco"],[5,1,5,0,2],[5,5,5,1],["winter"],["winter night","night out","date night"],"Coffee, caramel and patchouli — the gourmand legend."),
+  F("Burberry Hero","Burberry","designer",false,["woody","freshCitrus","green"],[1,4,2,0,4],[3,3,3,4],["spring","autumn"],["office","casual day","everyday","business meeting"],"Bergamot, cedar and juniper — woody fresh."),
+  F("Hugo Boss Bottled","Hugo Boss","designer",false,["woody","spicy","fruitySweet"],[3,3,3,0,3],[3,3,3,4],["spring","autumn","winter"],["office","business meeting","everyday","date night"],"Apple, cinnamon and sandalwood — an office staple."),
+  F("Ralph Lauren Polo Blue","Ralph Lauren","designer",false,["aquatic","freshCitrus","green"],[2,5,1,0,1],[3,3,3,5],["spring","summer"],["office","gym","casual day","summer day","everyday"],"Melon, cucumber and sage — a clean aquatic."),
+  F("Azzaro The Most Wanted","Azzaro","designer",false,["spicy","gourmand","amber"],[3,2,4,0,2],[5,5,4,2],["autumn","winter"],["night out","date night","winter night"],"Cardamom, toffee and amber — loud and addictive."),
+  F("Acqua di Gio Profumo","Giorgio Armani","designer",false,["aquatic","woody","amber"],[1,4,3,1,3],[4,4,4,4],["spring","summer","autumn"],["office","business meeting","date night","night out","everyday"],"Marine, incense and patchouli — a dark, elegant aquatic.")
+];
+
+/* ---------- State ---------- */
+var LS = {col:"scentstack.collection.v1", saved:"scentstack.saved.v1", theme:"scentstack.theme.v1", seeded:"scentstack.seeded.v1"};
+var collection = [];
+var saved = [];
+
+function loadState(){
+  try{
+    var seeded = localStorage.getItem(LS.seeded);
+    var rawCol = localStorage.getItem(LS.col);
+    if(!seeded || !rawCol){
+      collection = DATABASE.filter(function(f){return f.seedOwned;}).map(function(f){return cloneFrag(f);});
+      localStorage.setItem(LS.seeded,"1");
+      saveCollection();
+    } else {
+      collection = JSON.parse(rawCol) || [];
+    }
+  }catch(e){ collection = DATABASE.filter(function(f){return f.seedOwned;}).map(cloneFrag); }
+  try{ saved = JSON.parse(localStorage.getItem(LS.saved)) || []; }catch(e){ saved = []; }
+  if(!Array.isArray(collection)) collection = [];
+  if(!Array.isArray(saved)) saved = [];
+}
+function cloneFrag(f){return JSON.parse(JSON.stringify(f));}
+function saveCollection(){ try{ localStorage.setItem(LS.col, JSON.stringify(collection)); }catch(e){} }
+function saveSaved(){ try{ localStorage.setItem(LS.saved, JSON.stringify(saved)); }catch(e){} }
+
+/* ---------- Theme ---------- */
+function initTheme(){
+  var t = localStorage.getItem(LS.theme) || "light";
+  applyTheme(t);
+}
+function applyTheme(t){
+  document.documentElement.setAttribute("data-theme", t==="dark"?"dark":"light");
+  document.getElementById("themeIcon").textContent = t==="dark" ? "☀️" : "🌙";
+  document.getElementById("themeLbl").textContent = t==="dark" ? "Light mode" : "Dark mode";
+  try{ localStorage.setItem(LS.theme, t); }catch(e){}
+}
+function toggleTheme(){
+  var cur = document.documentElement.getAttribute("data-theme");
+  applyTheme(cur==="dark" ? "light" : "dark");
+}
+
+/* ---------- Navigation ---------- */
+var SCREENS = [
+  {id:"dashboard", label:"Dashboard", icon:"M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"},
+  {id:"collection", label:"My Collection", icon:"M4 7h16M4 12h16M4 17h10"},
+  {id:"lab", label:"Layering Lab", icon:"M9 3v6l-5 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-5-9V3M9 3h6"},
+  {id:"generator", label:"Combo Generator", icon:"M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"},
+  {id:"saved", label:"Saved Combos", icon:"M5 3h14v18l-7-5-7 5V3z"},
+  {id:"database", label:"Fragrance Database", icon:"M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"},
+  {id:"research", label:"Research Notes", icon:"M4 4h12l4 4v12H4zM14 4v4h4"},
+  {id:"export", label:"Export", icon:"M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"}
+];
+function buildNav(){
+  var nav = document.getElementById("nav");
+  nav.innerHTML = SCREENS.map(function(s){
+    return '<button data-screen="'+s.id+'" type="button">'+
+      '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+s.icon+'"/></svg>'+
+      '<span class="lbl">'+s.label+'</span></button>';
+  }).join("");
+  nav.addEventListener("click", function(e){
+    var b = e.target.closest("button[data-screen]");
+    if(b) showScreen(b.getAttribute("data-screen"));
+  });
+}
+function showScreen(id){
+  var screens = document.querySelectorAll(".screen");
+  for(var i=0;i<screens.length;i++) screens[i].classList.remove("active");
+  var el = document.getElementById("screen-"+id);
+  if(el){ el.classList.add("active"); el.focus(); }
+  var btns = document.querySelectorAll("#nav button");
+  for(var j=0;j<btns.length;j++) btns[j].classList.toggle("active", btns[j].getAttribute("data-screen")===id);
+  if(id==="dashboard") renderDashboard();
+  if(id==="collection") renderCollection();
+  if(id==="lab") initLab();
+  if(id==="generator") initGenerator();
+  if(id==="saved") renderSaved();
+  if(id==="database") renderDatabase();
+  if(id==="research") renderResearch();
+  window.scrollTo(0,0);
+}
+
+/* ---------- Toast ---------- */
+var toastTimer=null;
+function toast(msg){
+  var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){t.classList.remove("show");},2200);
+}
+
+/* ============================================================
+   SCORING ENGINE
+   ============================================================ */
+var OCC_PROFILE = {
+  "office":        {wantFresh:3, wantWarm:1, wantSweet:1, wantOud:0, wantProj:2, office:true},
+  "business meeting":{wantFresh:3, wantWarm:2, wantSweet:1, wantOud:0, wantProj:2, office:true},
+  "date night":    {wantFresh:1, wantWarm:3, wantSweet:3, wantOud:1, wantProj:3, office:false},
+  "casual day":    {wantFresh:3, wantWarm:2, wantSweet:2, wantOud:0, wantProj:2, office:false},
+  "night out":     {wantFresh:1, wantWarm:3, wantSweet:3, wantOud:2, wantProj:4, office:false},
+  "wedding":       {wantFresh:2, wantWarm:3, wantSweet:2, wantOud:1, wantProj:3, office:true},
+  "gym":           {wantFresh:4, wantWarm:0, wantSweet:1, wantOud:0, wantProj:1, office:true},
+  "summer day":    {wantFresh:4, wantWarm:0, wantSweet:1, wantOud:0, wantProj:2, office:false},
+  "winter night":  {wantFresh:0, wantWarm:4, wantSweet:3, wantOud:3, wantProj:4, office:false},
+  "family event":  {wantFresh:3, wantWarm:2, wantSweet:2, wantOud:0, wantProj:2, office:true},
+  "everyday":      {wantFresh:3, wantWarm:2, wantSweet:2, wantOud:0, wantProj:2, office:false}
+};
+
+function agg(frags){
+  var a={sweet:0,fresh:0,warm:0,oud:0,woody:0,strength:0,projection:0,longevity:0,office:0,
+    maxSweet:0,maxOud:0,maxProj:0,maxStrength:0,maxWarm:0,minOffice:5,maxLong:0,fams:{}};
+  var n=frags.length;
+  frags.forEach(function(f){
+    a.sweet+=f.sweet; a.fresh+=f.fresh; a.warm+=f.warm; a.oud+=f.oud; a.woody+=f.woody;
+    a.strength+=f.strength; a.projection+=f.projection; a.longevity+=f.longevity; a.office+=f.office;
+    a.maxSweet=Math.max(a.maxSweet,f.sweet); a.maxOud=Math.max(a.maxOud,f.oud);
+    a.maxProj=Math.max(a.maxProj,f.projection); a.maxStrength=Math.max(a.maxStrength,f.strength);
+    a.maxWarm=Math.max(a.maxWarm,f.warm); a.minOffice=Math.min(a.minOffice,f.office);
+    a.maxLong=Math.max(a.maxLong,f.longevity);
+    f.families.forEach(function(fm){a.fams[fm]=(a.fams[fm]||0)+1;});
+  });
+  a.n=n;
+  a.avgFresh=a.fresh/n; a.avgWarm=a.warm/n; a.avgSweet=a.sweet/n; a.avgProj=a.projection/n;
+  a.avgStrength=a.strength/n; a.avgOffice=a.office/n; a.avgLong=a.longevity/n; a.avgWoody=a.woody/n;
+  return a;
+}
+function hasFam(a){ for(var i=1;i<arguments.length;i++){ if(a.fams[arguments[i]]) return true; } return false; }
+function loudCount(frags){var c=0;frags.forEach(function(f){if(f.projection>=4&&f.strength>=4)c++;});return c;}
+
+function scoreCombo(frags, ctx){
+  ctx = ctx || {};
+  var a = agg(frags);
+  var score = 58;
+  var why = [];
+  var warnings = [];
+
+  // ----- Complementary bonuses -----
+  var freshFrag = frags.some(function(f){return f.fresh>=3;});
+  var heavyFrag = frags.some(function(f){return f.warm>=3 || f.oud>=2;});
+  if(freshFrag && heavyFrag){ score+=12; why.push("A fresh, citrusy layer lifts the richer scent and makes it easier to wear."); }
+
+  if(hasFam(a,"vanillaSweet","gourmand") && hasFam(a,"spicy","woody")){ score+=8; why.push("Vanilla/sweet softens the spicy-woody side for a smooth, cosy finish."); }
+  if(hasFam(a,"musky") && (a.maxSweet>=4 || frags.some(function(f){return f.fresh>=4;}))){ score+=6; why.push("Clean musk rounds off the sharper notes."); }
+  if(hasFam(a,"woody") && hasFam(a,"aquatic")){ score+=6; why.push("Woody depth grounds the aquatic freshness — earth-meets-ocean."); }
+  if(hasFam(a,"blue") && a.maxSweet>=4){ score+=6; why.push("A clean blue scent tames the sweetness and keeps it wearable."); }
+  if(hasFam(a,"amber") && freshFrag){ score+=5; why.push("Amber warmth adds depth under the fresh top."); }
+
+  // Shared-family cohesion
+  var shared=0; for(var k in a.fams){ if(a.fams[k]>=2) shared++; }
+  if(shared>=1 && shared<=2){ score+=6; why.push("The blends share a common thread, so they merge instead of fighting."); }
+  else if(shared>=4){ score+=1; warnings.push("The picks are very similar — layering adds little variety."); }
+
+  // ----- Clash penalties -----
+  var loud = loudCount(frags);
+  if(loud>=2){ score-=18; warnings.push("Two or more loud, high-projection scents are fighting for attention — drop one or spray it lightly."); }
+  if(a.sweet>= (a.n===2?8:11) || (a.maxSweet>=5 && frags.filter(function(f){return f.sweet>=4;}).length>=2)){
+    score-=14; warnings.push("Too much sweetness stacked together — it can turn cloying.");
+  }
+  var oudFrags = frags.filter(function(f){return f.oud>=3;}).length;
+  if(oudFrags>=2){ score-=16; warnings.push("Two heavy oud scents will overpower — keep oud to one layer."); }
+  else if(a.oud>=7){ score-=10; warnings.push("Total oud load is very high — go easy."); }
+  if(frags.filter(function(f){return f.warm>=4 && f.sweet>=3;}).length>=2){ score-=8; warnings.push("Two synthetic-amber bombs can clash and get headache-inducing."); }
+  if(frags.some(function(f){return f.fresh>=4 && f.families.indexOf("aquatic")>=0;}) && frags.some(function(f){return f.sweet>=4 && (f.families.indexOf("gourmand")>=0||f.families.indexOf("vanillaSweet")>=0);}) && a.maxProj>=4){
+    score-=10; warnings.push("Loud aquatic over a heavy gourmand can clash — they pull in opposite directions.");
+  }
+  if(hasFam(a,"leather") && a.maxOud>=4 && a.maxStrength>=4){ score-=8; warnings.push("Strong leather plus strong oud can overpower."); }
+  if(a.n===3 && loud>=1 && a.maxStrength>=5){ score-=6; warnings.push("Three scents with a beast in the mix is a lot — keep total sprays low."); }
+
+  // ----- Occasion fit -----
+  var occ = ctx.occasion && OCC_PROFILE[ctx.occasion] ? OCC_PROFILE[ctx.occasion] : null;
+  if(occ){
+    if(occ.office){
+      score += (a.avgOffice-2)*5;
+      if(a.maxOud>=2) score-=8;
+      if(a.maxSweet>=4) score-=6;
+      if(a.maxProj>=5) score-=8;
+      if(a.avgFresh>=3) score+=4;
+    } else {
+      // closeness to desired profile
+      score -= Math.abs(a.avgFresh-occ.wantFresh)*1.5;
+      score -= Math.abs(a.avgWarm-occ.wantWarm)*1.5;
+      score -= Math.abs(a.avgSweet-occ.wantSweet)*1.2;
+      score -= Math.abs(a.avgProj-occ.wantProj)*1.5;
+      if(occ.wantOud>=2 && a.maxOud>=3) score+=5;
+    }
+  }
+
+  // ----- Season fit -----
+  if(ctx.season==="summer"){
+    score -= a.maxOud*3; if(a.maxSweet>=4) score-=6; score += (a.avgFresh-2)*3;
+    if(a.maxWarm>=4) score-=4;
+  } else if(ctx.season==="winter"){
+    score += (a.avgWarm-1)*3; if(a.maxOud>=3) score+=4; if(a.maxSweet>=3) score+=2;
+    if(a.avgStrength<2) score-=6; if(a.avgFresh>=4 && a.avgWarm<1) score-=4;
+  } else if(ctx.season==="spring"){
+    score += (a.avgFresh-2)*2; if(a.maxOud>=4) score-=5;
+  } else if(ctx.season==="autumn"){
+    score += (a.avgWoody-1)*2 + (a.avgWarm-1)*1.5;
+  }
+
+  // ----- Vibe nudge -----
+  var v = ctx.vibe;
+  if(v){
+    if(v==="fresh"||v==="aquatic") score += (a.avgFresh-2)*3;
+    else if(v==="rich"||v==="warm") score += (a.avgWarm-1)*3;
+    else if(v==="sweet") score += (a.avgSweet-1)*2.5;
+    else if(v==="oud-heavy") score += (a.maxOud-2)*3;
+    else if(v==="professional"||v==="clean") score += (a.avgOffice-2)*3;
+    else if(v==="loud"||v==="masculine") score += (a.avgProj-2)*3;
+    else if(v==="smooth") score += (hasFam(a,"musky","powdery","vanillaSweet")?6:0) - (loud>=2?6:0);
+    else if(v==="sexy") score += (a.avgWarm-1)*2 + (a.avgSweet-1)*1.5;
+    else if(v==="compliment getter") score += (a.avgSweet>=2&&a.avgWarm>=2&&loud<2?8:2);
+  }
+
+  score = Math.round(clamp(score,5,100));
+
+  // ----- Derived metrics -----
+  var strengthLevel = a.avgStrength>=4.4?"Beast":(a.avgStrength>=3.4?"Strong":(a.avgStrength>=2.2?"Moderate":"Soft"));
+  var longMap=["~2-3h","~3-4h","~4-6h","~6-8h","~8-10h","~10+h"];
+  var longevity = longMap[clamp(Math.round(a.maxLong),0,5)];
+  var projLab = a.maxProj>=5?"Nuclear":(a.maxProj>=4?"Strong":(a.maxProj>=3?"Moderate":"Intimate"));
+  // office safety
+  var offRating = a.minOffice;
+  if(a.maxOud>=2) offRating-=1; if(a.maxSweet>=4) offRating-=1; if(loud>=2) offRating-=1;
+  offRating = clamp(Math.round(offRating),0,5);
+  // compliment potential
+  var comp = 2.5 + (a.avgSweet>=2?0.6:0) + (a.avgWarm>=2?0.6:0) + (freshFrag&&heavyFrag?0.8:0) + (shared>=1&&shared<=2?0.4:0) - (loud>=2?1.2:0) - (warnings.length>2?0.6:0);
+  comp = clamp(Math.round(comp),1,5);
+
+  var clashText = warnings.length ? warnings.join(" ") : "Low clash risk — these layer cleanly.";
+
+  // spray order: lighter first (base), heavier on top sprayed sparingly
+  var ordered = frags.map(function(f){
+    return {f:f, heavy: f.warm*1.2 + f.oud*1.6 + f.sweet*0.7 + f.woody*0.4 + f.strength*1.0};
+  }).sort(function(x,y){return x.heavy-y.heavy;});
+  var officeMode = occ && occ.office;
+  var layers = ordered.map(function(o,idx){
+    var lighter = idx===0;
+    var count = clamp(4 - o.f.strength + (lighter?1:0), 1, 3);
+    if(officeMode) count = Math.min(count,2);
+    return {name:o.f.name, count:count, role: lighter ? "base" : (idx===ordered.length-1?"top":"middle")};
+  });
+  var totalSprays = layers.reduce(function(s,l){return s+l.count;},0);
+  if(totalSprays>6) warnings.push("Keep total sprays modest — that is a lot of scent for one wear.");
+
+  // when not to wear
+  var avoid=[];
+  if(a.maxOud>=3 || a.maxSweet>=4) avoid.push("hot, humid days or tight indoor spaces");
+  if(occ && occ.office===false && a.avgProj>=4) avoid.push("the office or quiet meetings");
+  if(a.avgFresh>=4 && a.avgWarm<1) avoid.push("cold winter nights where it may feel thin");
+  if(!avoid.length) avoid.push("very enclosed spaces if you apply it heavily");
+  var avoidText = "Skip it for "+avoid.join(", ")+".";
+
+  // why text
+  if(!why.length) why.push("These sit in compatible scent families and balance each other without clashing.");
+  var whyText = why.slice(0,3).join(" ");
+
+  return {
+    score:score, label: score>=85?"Excellent":(score>=72?"Great":(score>=58?"Solid":(score>=42?"Risky":"Clashing"))),
+    frags:frags.slice(), layers:layers, totalSprays:totalSprays,
+    occasion:ctx.occasion||"everyday", season:ctx.season||"any", vibe:ctx.vibe||"balanced",
+    strengthLevel:strengthLevel, longevity:longevity, projection:projLab,
+    compliment:comp, office:offRating, clash:clashText, why:whyText, avoid:avoidText,
+    name: comboName(frags, a, ctx)
+  };
+}
+
+function comboName(frags, a, ctx){
+  var vibeAdj={fresh:"Fresh",clean:"Clean",rich:"Rich",sweet:"Sweet",masculine:"Bold",professional:"Executive",
+    loud:"Bold",smooth:"Smooth",sexy:"Seductive",warm:"Warm",aquatic:"Aqua","oud-heavy":"Oud","compliment getter":"Magnetic"};
+  var occWord={office:"Executive","business meeting":"Boardroom","date night":"Affair","night out":"Nightfall",
+    wedding:"Celebration",gym:"Charge","summer day":"Breeze","winter night":"Ember","family event":"Gathering",
+    "casual day":"Daily",everyday:"Signature"};
+  var domOrder=["oud","amber","leather","tobacco","gourmand","vanillaSweet","spicy","aquatic","freshCitrus","fruitySweet","woody","floral","green","blue","musky","powdery"];
+  var domWord={oud:"Oud",amber:"Amber",leather:"Leather",tobacco:"Tobacco",gourmand:"Gourmand",vanillaSweet:"Vanilla",
+    spicy:"Spice",aquatic:"Aqua",freshCitrus:"Citrus",fruitySweet:"Fruit",woody:"Woods",floral:"Bloom",green:"Green",blue:"Azure",musky:"Musk",powdery:"Silk"};
+  var dom="Layer";
+  for(var i=0;i<domOrder.length;i++){ if(a.fams[domOrder[i]]){ dom=domWord[domOrder[i]]; break; } }
+  var adj = (ctx.vibe && vibeAdj[ctx.vibe]) ? vibeAdj[ctx.vibe] : (a.avgFresh>=3?"Fresh":(a.avgWarm>=3?"Warm":"Smart"));
+  var suf = (ctx.occasion && occWord[ctx.occasion]) ? occWord[ctx.occasion] : "Signature";
+  var parts = uniq([adj, dom, suf]);
+  return parts.slice(0,3).join(" ");
+}
+
+/* ============================================================
+   RENDER: fragrance cards
+   ============================================================ */
+function familyChips(fams){
+  return '<div class="chips">'+fams.map(function(fm){
+    var m=FAMILIES[fm]; if(!m) return "";
+    return '<span class="chip fam" style="background:'+m.color+'">'+m.emoji+' '+m.label+'</span>';
+  }).join("")+'</div>';
+}
+function fragCard(f, context){
+  var inCol = collection.some(function(c){return c.id===f.id;});
+  var acts="";
+  if(context==="collection"){
+    acts = '<button class="btn tiny" data-act="edit" data-id="'+f.id+'">Edit</button>'+
+           '<button class="btn tiny" data-act="lab" data-id="'+f.id+'">Use in Lab</button>'+
+           '<button class="btn tiny danger" data-act="del" data-id="'+f.id+'">Delete</button>';
+  } else {
+    acts = inCol
+      ? '<span class="badge own">✓ In collection</span>'
+      : '<button class="btn tiny" data-act="add" data-id="'+f.id+'">＋ Add to collection</button>';
+  }
+  var star = context==="collection"
+    ? '<button class="fav-star '+(f.fav?"on":"")+'" data-act="fav" data-id="'+f.id+'" title="Favourite" aria-label="Toggle favourite">'+(f.fav?"★":"☆")+'</button>'
+    : '';
+  return '<div class="card frag">'+
+    '<div class="top"><div><h3>'+esc(f.name)+'</h3><div class="brand">'+esc(f.brand)+' · '+cap(f.type)+'</div></div>'+star+'</div>'+
+    familyChips(f.families)+
+    '<div class="muted small">'+esc(f.notes)+'</div>'+
+    '<div class="meta"><span>💪 Strength '+f.strength+'/5</span><span>📡 Proj '+f.projection+'/5</span><span>⏱ Long '+f.longevity+'/5</span><span>🏢 Office '+f.office+'/5</span></div>'+
+    '<div class="acts">'+acts+'</div></div>';
+}
+
+/* ---------- Dashboard ---------- */
+function renderDashboard(){
+  var sr=document.getElementById("statRow");
+  var bestOffice = bestComboFor({occasion:"office", season:"any", vibe:"professional", office:true});
+  var stats=[
+    {k:"Fragrances",v:collection.length, sub:"in your collection"},
+    {k:"Saved combos",v:saved.length, sub:"stored locally"},
+    {k:"Favourites",v:collection.filter(function(f){return f.fav;}).length, sub:"starred scents"},
+    {k:"Families",v:countFamilies(), sub:"covered in your shelf"}
+  ];
+  sr.innerHTML = stats.map(function(s){return '<div class="stat"><div class="k">'+s.k+'</div><div class="v">'+s.v+'</div><div class="sub">'+s.sub+'</div></div>';}).join("");
+
+  var specs=[
+    {title:"🏢 Best office combo", ctx:{occasion:"office", vibe:"professional"}},
+    {title:"🌹 Best date-night combo", ctx:{occasion:"date night", vibe:"sexy", season:"autumn"}},
+    {title:"💧 Best fresh combo", ctx:{occasion:"summer day", vibe:"fresh", season:"summer"}},
+    {title:"🔥 Best beast-mode combo", ctx:{occasion:"night out", vibe:"loud", season:"winter"}}
+  ];
+  var host=document.getElementById("bestCombos");
+  if(collection.length<2){
+    host.innerHTML='<div class="card empty" style="grid-column:1/-1"><div class="big">🧴</div><div>Add at least two fragrances to your collection to see suggested combos.</div></div>';
+    return;
+  }
+  host.innerHTML = specs.map(function(sp){
+    var r = bestComboFor(sp.ctx);
+    if(!r) return '<div class="card"><h3>'+sp.title+'</h3><p class="muted small">No strong match found yet.</p></div>';
+    return '<div class="card"><h3 style="margin:0 0 4px">'+sp.title+'</h3>'+
+      '<div class="muted small" style="margin-bottom:8px">'+esc(r.name)+' · Score '+r.score+'/100</div>'+
+      '<div class="layer-list">'+r.layers.map(function(l,i){return '<div class="layer-item"><div class="layer-num">'+(i+1)+'</div><div class="nm">'+esc(l.name)+'</div><div class="sp">'+l.count+' spray'+(l.count>1?"s":"")+'</div></div>';}).join("")+'</div>'+
+      '<div class="row" style="margin-top:10px"><button class="btn tiny" data-openlab="'+esc(JSON.stringify(r.frags.map(function(f){return f.id;})))+'" data-occ="'+esc(r.occasion)+'">Open in Lab</button>'+
+      '<button class="btn tiny primary" data-savecombo=\''+esc(JSON.stringify(serializeCombo(r)))+'\'>♡ Save</button></div></div>';
+  }).join("");
+}
+function countFamilies(){
+  var s={}; collection.forEach(function(f){f.families.forEach(function(x){s[x]=1;});}); return Object.keys(s).length;
+}
+
+/* Best combo search across collection */
+function bestComboFor(ctx){
+  if(collection.length<2) return null;
+  var pool = collection.slice();
+  // Pre-filter for office/fresh to keep relevant
+  var best=null, bestScore=-1;
+  var limit = pool.length;
+  for(var i=0;i<limit;i++){
+    for(var j=i+1;j<limit;j++){
+      var r = scoreCombo([pool[i],pool[j]], ctx);
+      if(r.score>bestScore){ bestScore=r.score; best=r; }
+    }
+  }
+  return best;
+}
+
+/* ---------- Collection ---------- */
+function renderCollection(){
+  var q=(document.getElementById("colSearch").value||"").toLowerCase();
+  var filt=document.getElementById("colFilter").value;
+  var sort=document.getElementById("colSort").value;
+  var list=collection.filter(function(f){
+    if(filt==="fav" && !f.fav) return false;
+    if(filt!=="all" && filt!=="fav" && f.type!==filt) return false;
+    if(q){ var hay=(f.name+" "+f.brand+" "+f.notes+" "+f.families.join(" ")).toLowerCase(); if(hay.indexOf(q)<0) return false; }
+    return true;
+  });
+  list.sort(function(x,y){
+    if(sort==="strength") return y.strength-x.strength;
+    if(sort==="office") return y.office-x.office;
+    return x.name.localeCompare(y.name);
+  });
+  var host=document.getElementById("collectionGrid");
+  if(!collection.length){
+    host.innerHTML='<div class="card empty" style="grid-column:1/-1"><div class="big">🧴</div><div><b>Your collection is empty.</b><br>Add your first fragrance, or reset the app to reload the seed list.</div><div style="margin-top:14px"><button class="btn primary" data-act="addnew" type="button">＋ Add fragrance</button></div></div>';
+    return;
+  }
+  if(!list.length){ host.innerHTML='<div class="card empty" style="grid-column:1/-1"><div class="big">🔍</div><div>No fragrances match that search.</div></div>'; return; }
+  host.innerHTML=list.map(function(f){return fragCard(f,"collection");}).join("");
+}
+
+/* ---------- Database ---------- */
+function renderDatabase(){
+  var famSel=document.getElementById("dbFam");
+  if(famSel.options.length<=1){
+    FAMILY_KEYS.forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=FAMILIES[k].emoji+" "+FAMILIES[k].label;famSel.appendChild(o);});
+  }
+  var q=(document.getElementById("dbSearch").value||"").toLowerCase();
+  var filt=document.getElementById("dbFilter").value;
+  var fam=famSel.value;
+  var list=DATABASE.filter(function(f){
+    if(filt!=="all" && f.type!==filt) return false;
+    if(fam!=="all" && f.families.indexOf(fam)<0) return false;
+    if(q){ var hay=(f.name+" "+f.brand+" "+f.notes+" "+f.families.join(" ")).toLowerCase(); if(hay.indexOf(q)<0) return false; }
+    return true;
+  });
+  var host=document.getElementById("databaseGrid");
+  host.innerHTML = list.length ? list.map(function(f){return fragCard(f,"database");}).join("")
+    : '<div class="card empty" style="grid-column:1/-1"><div class="big">🔍</div><div>No fragrances match.</div></div>';
+}
+
+/* ============================================================
+   LAYERING LAB
+   ============================================================ */
+function fillSelect(sel, items, withNone, selectedId){
+  var html = withNone ? '<option value="">— none —</option>' : '';
+  html += items.map(function(f){return '<option value="'+f.id+'"'+(f.id===selectedId?" selected":"")+'>'+esc(f.name)+'</option>';}).join("");
+  sel.innerHTML=html;
+}
+function fillOccVibeSeason(prefix){
+  var occ=document.getElementById(prefix+"Occasion");
+  if(occ) occ.innerHTML=OCCASIONS.map(function(o){return '<option value="'+o+'">'+cap(o)+'</option>';}).join("");
+  var sea=document.getElementById(prefix+"Season");
+  if(sea) sea.innerHTML='<option value="any">Any season</option>'+SEASONS.map(function(s){return '<option value="'+s+'">'+cap(s)+'</option>';}).join("");
+  var vib=document.getElementById(prefix+"Vibe");
+  if(vib) vib.innerHTML=VIBES.map(function(v){return '<option value="'+v+'">'+cap(v)+'</option>';}).join("");
+}
+var labInit=false;
+function initLab(prefId, prefOcc){
+  var sorted=collection.slice().sort(function(a,b){return a.name.localeCompare(b.name);});
+  var base=document.getElementById("labBase"), sec=document.getElementById("labSecond"), thi=document.getElementById("labThird");
+  if(collection.length<2){
+    document.getElementById("labResult").innerHTML='<div class="card empty"><div class="big">🧴</div><div>You need at least two fragrances in your collection to layer. Add some first.</div></div>';
+  }
+  var b0 = prefId && prefId[0] ? prefId[0] : (sorted[0]?sorted[0].id:"");
+  var s0 = prefId && prefId[1] ? prefId[1] : (sorted[1]?sorted[1].id:"");
+  var t0 = prefId && prefId[2] ? prefId[2] : "";
+  fillSelect(base,sorted,false,b0);
+  fillSelect(sec,sorted,false,s0);
+  fillSelect(thi,sorted,true,t0);
+  if(!labInit){ fillOccVibeSeason("lab"); labInit=true; }
+  if(prefOcc){ document.getElementById("labOccasion").value=prefOcc; }
+}
+function runLab(){
+  if(collection.length<2){ toast("Add at least 2 fragrances first"); return; }
+  var ids=[document.getElementById("labBase").value, document.getElementById("labSecond").value, document.getElementById("labThird").value];
+  var picks=[]; ids.forEach(function(id){ if(id){ var f=collection.filter(function(c){return c.id===id;})[0]; if(f) picks.push(f); } });
+  // dedupe
+  var seen={}, frags=[]; picks.forEach(function(f){ if(!seen[f.id]){seen[f.id]=1; frags.push(f);} });
+  if(frags.length<2){ document.getElementById("labResult").innerHTML='<div class="card note-box warn"><b>Pick two different fragrances</b>Choose a base and a second (different) fragrance to layer.</div>'; return; }
+  var ctx={occasion:document.getElementById("labOccasion").value, season:document.getElementById("labSeason").value, vibe:document.getElementById("labVibe").value};
+  if(ctx.season==="any") ctx.season=null;
+  var r=scoreCombo(frags,ctx);
+  document.getElementById("labResult").innerHTML=comboFullCard(r,true);
+}
+
+/* Full combo card */
+function comboFullCard(r, withSave){
+  var scoreColor = r.score>=72?"var(--good)":(r.score>=50?"var(--warn)":"var(--bad)");
+  var metrics=[
+    ["Strength", r.strengthLevel],
+    ["Longevity", r.longevity],
+    ["Projection", r.projection],
+    ["Compliments", '<span class="stars">'+stars(r.compliment)+'</span>'],
+    ["Office-safe", '<span class="stars">'+stars(r.office)+'</span>'],
+    ["Total sprays", r.totalSprays]
+  ];
+  var saveBtn = withSave ? '<button class="btn primary" data-savecombo=\''+esc(JSON.stringify(serializeCombo(r)))+'\'>♡ Save combo</button>' : '';
+  return '<div class="combo">'+
+    '<div class="combo-head"><div><h3>'+esc(r.name)+'</h3><div class="vibe">'+cap(r.occasion)+(r.season&&r.season!=="any"?" · "+cap(r.season):"")+" · "+cap(r.vibe)+'</div></div>'+
+      '<div class="score-ring"><div class="score-num" style="color:'+scoreColor+'">'+r.score+'</div><div class="score-lab">'+r.label+'</div></div></div>'+
+    '<div class="combo-body">'+
+      '<div><b class="small muted" style="text-transform:uppercase; letter-spacing:.7px">Spray guide — light to heavy</b>'+
+        '<div class="layer-list" style="margin-top:8px">'+r.layers.map(function(l,i){
+          return '<div class="layer-item"><div class="layer-num">'+(i+1)+'</div><div><div class="nm">'+esc(l.name)+'</div><div class="muted small">'+cap(l.role)+' layer</div></div><div class="sp">'+l.count+' spray'+(l.count>1?"s":"")+'</div></div>';
+        }).join("")+'</div></div>'+
+      '<div class="metrics">'+metrics.map(function(m){return '<div class="metric"><div class="mk">'+m[0]+'</div><div class="mv">'+m[1]+'</div></div>';}).join("")+'</div>'+
+      '<div class="note-box why"><b>✅ Why it works</b>'+esc(r.why)+'</div>'+
+      '<div class="note-box '+(r.clash.indexOf("Low clash")===0?"why":"warn")+'"><b>⚠️ Clash check</b>'+esc(r.clash)+'</div>'+
+      '<div class="note-box avoid"><b>🚫 When not to wear</b>'+esc(r.avoid)+'</div>'+
+      '<div class="row">'+saveBtn+'<button class="btn" data-copycombo=\''+esc(JSON.stringify(serializeCombo(r)))+'\'>📋 Copy</button></div>'+
+      '<div class="muted small">🧪 Layer lightly — spray each scent in a separate spot (wrists, neck, chest), never mix liquids in the bottle. Patch-test on a small area first; avoid irritated skin, do not overspray, and stop using a combo if it causes any irritation. No fragrance is safe for everyone.</div>'+
+    '</div></div>';
+}
+function stars(n){ var s=""; for(var i=0;i<5;i++) s+= i<n?"★":"☆"; return s; }
+
+/* ============================================================
+   COMBO GENERATOR
+   ============================================================ */
+var genInit=false;
+function initGenerator(){
+  if(!genInit){ fillOccVibeSeason("gen"); genInit=true; }
+}
+var MODE_CTX={
+  balanced:{vibe:"compliment getter"},
+  office:{occasion:"office", vibe:"professional"},
+  date:{occasion:"date night", vibe:"sexy"},
+  beast:{occasion:"night out", vibe:"loud"},
+  fresh:{occasion:"casual day", vibe:"fresh"},
+  winter:{occasion:"winter night", vibe:"warm", season:"winter"},
+  summer:{occasion:"summer day", vibe:"fresh", season:"summer"}
+};
+function runGenerator(){
+  if(collection.length<2){ document.getElementById("genResults").innerHTML='<div class="card empty" style="grid-column:1/-1"><div class="big">🧴</div><div>Add at least two fragrances to generate combos.</div></div>'; return; }
+  var mode=document.getElementById("genMode").value;
+  var ctx=Object.assign({}, MODE_CTX[mode]||{});
+  ctx.occasion=document.getElementById("genOccasion").value || ctx.occasion;
+  var seas=document.getElementById("genSeason").value;
+  ctx.season = seas==="any" ? (ctx.season||null) : seas;
+  var size=document.getElementById("genSize").value;
+  var pool=collection.slice();
+  var results=[];
+  // pairs
+  if(size==="2"||size==="mix"){
+    for(var i=0;i<pool.length;i++) for(var j=i+1;j<pool.length;j++){ results.push(scoreCombo([pool[i],pool[j]],ctx)); }
+  }
+  // triples (cap for performance)
+  if(size==="3"||size==="mix"){
+    var maxN = pool.length>14 ? 14 : pool.length;
+    var sub = pool.slice().sort(function(a,b){return b.projection-a.projection;}).slice(0,maxN);
+    for(var x=0;x<sub.length;x++) for(var y=x+1;y<sub.length;y++) for(var z=y+1;z<sub.length;z++){ results.push(scoreCombo([sub[x],sub[y],sub[z]],ctx)); }
+  }
+  results.sort(function(a,b){return b.score-a.score;});
+  // de-duplicate by frag-id set, take top 9
+  var seen={}, top=[];
+  for(var k=0;k<results.length && top.length<9;k++){
+    var key=results[k].frags.map(function(f){return f.id;}).sort().join("|");
+    if(seen[key]) continue; seen[key]=1; top.push(results[k]);
+  }
+  document.getElementById("genResults").innerHTML = top.map(function(r){return genCard(r);}).join("");
+}
+function genCard(r){
+  var scoreColor = r.score>=72?"var(--good)":(r.score>=50?"var(--warn)":"var(--bad)");
+  return '<div class="card frag">'+
+    '<div class="top"><div><h3>'+esc(r.name)+'</h3><div class="brand">'+cap(r.occasion)+(r.season&&r.season!=="any"?" · "+cap(r.season):"")+'</div></div>'+
+      '<div class="score-ring"><div class="score-num" style="font-size:1.5rem;color:'+scoreColor+'">'+r.score+'</div><div class="score-lab">'+r.label+'</div></div></div>'+
+    '<div class="layer-list">'+r.layers.map(function(l,i){return '<div class="layer-item"><div class="layer-num">'+(i+1)+'</div><div class="nm">'+esc(l.name)+'</div><div class="sp">'+l.count+'×</div></div>';}).join("")+'</div>'+
+    '<div class="meta"><span>💪 '+r.strengthLevel+'</span><span>⏱ '+r.longevity+'</span><span>📡 '+r.projection+'</span><span class="stars" title="Compliments">'+stars(r.compliment)+'</span></div>'+
+    '<div class="acts">'+
+      '<button class="btn tiny" data-openlab="'+esc(JSON.stringify(r.frags.map(function(f){return f.id;})))+'" data-occ="'+esc(r.occasion)+'">Details</button>'+
+      '<button class="btn tiny primary" data-savecombo=\''+esc(JSON.stringify(serializeCombo(r)))+'\'>♡ Save</button>'+
+      '<button class="btn tiny" data-copycombo=\''+esc(JSON.stringify(serializeCombo(r)))+'\'>📋</button>'+
+    '</div></div>';
+}
+
+/* ---------- Random combo ---------- */
+function randomCombo(){
+  if(collection.length<2){ toast("Add at least 2 fragrances first"); showScreen("collection"); return; }
+  var pool=collection.slice();
+  var i=Math.floor(Math.random()*pool.length), j;
+  do{ j=Math.floor(Math.random()*pool.length); }while(j===i);
+  var frags=[pool[i],pool[j]];
+  if(pool.length>=3 && Math.random()<0.33){
+    var k; do{ k=Math.floor(Math.random()*pool.length); }while(k===i||k===j);
+    frags.push(pool[k]);
+  }
+  var occ=OCCASIONS[Math.floor(Math.random()*OCCASIONS.length)];
+  var vibe=VIBES[Math.floor(Math.random()*VIBES.length)];
+  var r=scoreCombo(frags,{occasion:occ, vibe:vibe});
+  showScreen("lab");
+  initLab(frags.map(function(f){return f.id;}), occ);
+  document.getElementById("labVibe").value=vibe;
+  document.getElementById("labResult").innerHTML=comboFullCard(r,true);
+}
+
+/* ============================================================
+   SAVED COMBOS
+   ============================================================ */
+function serializeCombo(r){
+  return {name:r.name, score:r.score, label:r.label, occasion:r.occasion, season:r.season, vibe:r.vibe,
+    layers:r.layers, totalSprays:r.totalSprays, strengthLevel:r.strengthLevel, longevity:r.longevity,
+    projection:r.projection, compliment:r.compliment, office:r.office, clash:r.clash, why:r.why, avoid:r.avoid,
+    fragNames:r.frags.map(function(f){return f.name;})};
+}
+function saveCombo(data){
+  data.id = "c"+Date.now()+Math.floor(Math.random()*999);
+  // avoid exact duplicate by name+frags
+  var dup=saved.some(function(s){return s.name===data.name && (s.fragNames||[]).join("|")===(data.fragNames||[]).join("|");});
+  if(dup){ toast("Already saved"); return; }
+  saved.unshift(data); saveSaved(); toast("Combo saved ♡");
+}
+function renderSaved(){
+  var host=document.getElementById("savedGrid");
+  if(!saved.length){ host.innerHTML='<div class="card empty" style="grid-column:1/-1"><div class="big">📖</div><div>No saved combos yet. Generate one and hit <b>Save</b>.</div></div>'; return; }
+  host.innerHTML=saved.map(function(s){
+    var scoreColor = s.score>=72?"var(--good)":(s.score>=50?"var(--warn)":"var(--bad)");
+    return '<div class="card frag">'+
+      '<div class="top"><div><h3>'+esc(s.name)+'</h3><div class="brand">'+cap(s.occasion||"everyday")+(s.season&&s.season!=="any"?" · "+cap(s.season):"")+'</div></div>'+
+        '<div class="score-ring"><div class="score-num" style="font-size:1.5rem;color:'+scoreColor+'">'+s.score+'</div><div class="score-lab">'+(s.label||"")+'</div></div></div>'+
+      '<div class="layer-list">'+(s.layers||[]).map(function(l,i){return '<div class="layer-item"><div class="layer-num">'+(i+1)+'</div><div class="nm">'+esc(l.name)+'</div><div class="sp">'+l.count+'×</div></div>';}).join("")+'</div>'+
+      '<div class="meta"><span>💪 '+esc(s.strengthLevel||"")+'</span><span>⏱ '+esc(s.longevity||"")+'</span><span class="stars">'+stars(s.compliment||0)+'</span></div>'+
+      '<div class="muted small">'+esc(s.why||"")+'</div>'+
+      '<div class="acts"><button class="btn tiny" data-copysaved="'+s.id+'">📋 Copy</button><button class="btn tiny danger" data-delsaved="'+s.id+'">Delete</button></div></div>';
+  }).join("");
+}
+function comboToText(s){
+  var lines=[];
+  lines.push("★ "+s.name+"  ("+s.score+"/100 — "+(s.label||"")+")");
+  lines.push("Occasion: "+cap(s.occasion||"everyday")+(s.season&&s.season!=="any"?"  |  Season: "+cap(s.season):"")+"  |  Vibe: "+cap(s.vibe||"balanced"));
+  lines.push("Fragrances: "+(s.fragNames||[]).join(" + "));
+  lines.push("Spray order (light → heavy):");
+  (s.layers||[]).forEach(function(l,i){ lines.push("  "+(i+1)+". "+l.name+" — "+l.count+" spray"+(l.count>1?"s":"")+" ("+l.role+")"); });
+  lines.push("Strength: "+s.strengthLevel+"  |  Longevity: "+s.longevity+"  |  Projection: "+s.projection);
+  lines.push("Compliments: "+stars(s.compliment||0)+"  |  Office-safe: "+stars(s.office||0));
+  lines.push("Why it works: "+s.why);
+  lines.push("Clash check: "+s.clash);
+  lines.push("When not to wear: "+s.avoid);
+  lines.push("Note: Layer lightly, separate spots, patch-test first. No fragrance is safe for everyone.");
+  return lines.join("\n");
+}
+
+/* ============================================================
+   CLIPBOARD + EXPORT
+   ============================================================ */
+function copyText(text){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){toast("Copied to clipboard 📋");},function(){fallbackCopy(text);});
+  } else { fallbackCopy(text); }
+}
+function fallbackCopy(text){
+  var ta=document.createElement("textarea"); ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try{ document.execCommand("copy"); toast("Copied to clipboard 📋"); }catch(e){ toast("Copy not supported — select manually"); }
+  document.body.removeChild(ta);
+}
+function download(filename, text){
+  try{
+    var blob=new Blob([text],{type:"text/plain"});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement("a"); a.href=url; a.download=filename; document.body.appendChild(a); a.click();
+    setTimeout(function(){URL.revokeObjectURL(url); document.body.removeChild(a);},100);
+    toast("Download started ⬇");
+  }catch(e){ toast("Download not supported here"); }
+}
+
+/* ============================================================
+   ADD / EDIT MODAL
+   ============================================================ */
+function openFragModal(id){
+  var editing = !!id;
+  var f = editing ? collection.filter(function(c){return c.id===id;})[0] : null;
+  if(editing && !f) return;
+  var d = f || {name:"",brand:"",type:"designer",families:[],sweet:2,fresh:2,warm:2,oud:0,woody:2,strength:3,projection:3,longevity:3,office:3,seasons:[],occasions:[],notes:"",fav:false};
+  var famHtml = FAMILY_KEYS.map(function(k){
+    var on=d.families.indexOf(k)>=0;
+    return '<label class="check '+(on?"sel":"")+'"><input type="checkbox" name="fam" value="'+k+'"'+(on?" checked":"")+'>'+FAMILIES[k].emoji+' '+FAMILIES[k].label+'</label>';
+  }).join("");
+  var seasHtml = SEASONS.map(function(s){var on=d.seasons.indexOf(s)>=0;return '<label class="check '+(on?"sel":"")+'"><input type="checkbox" name="seas" value="'+s+'"'+(on?" checked":"")+'>'+cap(s)+'</label>';}).join("");
+  var occHtml = OCCASIONS.map(function(o){var on=d.occasions.indexOf(o)>=0;return '<label class="check '+(on?"sel":"")+'"><input type="checkbox" name="occ" value="'+o+'"'+(on?" checked":"")+'>'+cap(o)+'</label>';}).join("");
+  function slider(key,label,val){
+    return '<label class="fld"><span>'+label+'</span><div class="range-row"><input type="range" min="0" max="5" value="'+val+'" data-slider="'+key+'"><output>'+val+'</output></div></label>';
+  }
+  var card=document.getElementById("modalCard");
+  card.innerHTML=
+    '<h3 id="modalTitle">'+(editing?"Edit fragrance":"Add fragrance")+'</h3>'+
+    '<div class="two-col">'+
+      '<label class="fld"><span>Name *</span><input type="text" id="m_name" value="'+esc(d.name)+'" placeholder="e.g. Bujairami Glorious"></label>'+
+      '<label class="fld"><span>Brand</span><input type="text" id="m_brand" value="'+esc(d.brand)+'" placeholder="e.g. Bujairami"></label>'+
+    '</div>'+
+    '<label class="fld"><span>House type</span><select id="m_type">'+
+      ['bujairami','designer','niche'].map(function(t){return '<option value="'+t+'"'+(d.type===t?" selected":"")+'>'+cap(t)+'</option>';}).join("")+'</select></label>'+
+    '<label class="fld"><span>Main accords / families</span><div class="check-grid" id="m_fams">'+famHtml+'</div></label>'+
+    '<div class="two-col">'+slider("sweet","Sweetness",d.sweet)+slider("fresh","Freshness",d.fresh)+'</div>'+
+    '<div class="two-col">'+slider("warm","Warmth (amber/spice)",d.warm)+slider("oud","Oud intensity",d.oud)+'</div>'+
+    '<div class="two-col">'+slider("woody","Woodiness",d.woody)+slider("strength","Overall strength",d.strength)+'</div>'+
+    '<div class="two-col">'+slider("projection","Projection",d.projection)+slider("longevity","Longevity",d.longevity)+'</div>'+
+    slider("office","Office safety",d.office)+
+    '<label class="fld"><span>Season fit</span><div class="check-grid" id="m_seas">'+seasHtml+'</div></label>'+
+    '<label class="fld"><span>Occasion fit</span><div class="check-grid" id="m_occ">'+occHtml+'</div></label>'+
+    '<label class="fld"><span>Notes / description</span><textarea id="m_notes" placeholder="Short scent description">'+esc(d.notes)+'</textarea></label>'+
+    '<label class="check '+(d.fav?"sel":"")+'" style="margin-bottom:14px"><input type="checkbox" id="m_fav"'+(d.fav?" checked":"")+'> ★ Mark as favourite</label>'+
+    '<div class="modal-foot"><button class="btn" data-modal="close" type="button">Cancel</button><button class="btn primary" id="m_save" type="button">'+(editing?"Save changes":"Add to collection")+'</button></div>';
+  document.getElementById("modalBg").classList.add("open");
+  // slider live output + check highlight
+  card.addEventListener("input", modalLiveHandler);
+  card.querySelector("#m_save").addEventListener("click", function(){ saveFragFromModal(editing?id:null); });
+  document.getElementById("m_name").focus();
+}
+function modalLiveHandler(e){
+  if(e.target.matches('input[type=range]')){ e.target.nextElementSibling.textContent=e.target.value; }
+  if(e.target.matches('input[type=checkbox]')){ var lab=e.target.closest('label.check'); if(lab) lab.classList.toggle('sel', e.target.checked); }
+}
+function getChecked(containerId,name){
+  var els=document.querySelectorAll('#'+containerId+' input[name="'+name+'"]:checked, #'+containerId+' input:checked');
+  var out=[]; els.forEach(function(el){ out.push(el.value); }); return out;
+}
+function saveFragFromModal(id){
+  var name=(document.getElementById("m_name").value||"").trim();
+  if(!name){ toast("Please enter a name"); document.getElementById("m_name").focus(); return; }
+  var fams=getChecked("m_fams");
+  if(!fams.length){ toast("Pick at least one family"); return; }
+  function sv(k){ var el=document.querySelector('[data-slider="'+k+'"]'); return el?parseInt(el.value,10):0; }
+  var obj={
+    name:name, brand:(document.getElementById("m_brand").value||"").trim()||"Unbranded",
+    type:document.getElementById("m_type").value, families:fams,
+    sweet:sv("sweet"),fresh:sv("fresh"),warm:sv("warm"),oud:sv("oud"),woody:sv("woody"),
+    strength:sv("strength")||1,projection:sv("projection")||1,longevity:sv("longevity")||1,office:sv("office"),
+    seasons:getChecked("m_seas"), occasions:getChecked("m_occ"),
+    notes:(document.getElementById("m_notes").value||"").trim(), fav:document.getElementById("m_fav").checked
+  };
+  if(id){
+    for(var i=0;i<collection.length;i++){ if(collection[i].id===id){ obj.id=id; collection[i]=obj; break; } }
+    toast("Fragrance updated");
+  } else {
+    obj.id = slug(name) || ("frag"+Date.now());
+    if(collection.some(function(c){return c.id===obj.id;})) obj.id += "-"+Math.floor(Math.random()*9999);
+    collection.unshift(obj); toast("Added to collection ✓");
+  }
+  saveCollection(); closeModal(); renderCollection(); refreshLabSelectors();
+}
+function closeModal(){ document.getElementById("modalBg").classList.remove("open"); document.getElementById("modalCard").innerHTML=""; }
+function refreshLabSelectors(){ if(document.getElementById("screen-lab").classList.contains("active")) initLab(); }
+
+/* Add to collection from database */
+function addToCollection(id){
+  var f=DATABASE.filter(function(d){return d.id===id;})[0];
+  if(!f){ return; }
+  if(collection.some(function(c){return c.id===id;})){ toast("Already in your collection"); return; }
+  collection.unshift(cloneFrag(f)); saveCollection(); toast("Added to your collection ✓"); renderDatabase();
+}
+function deleteFrag(id){
+  collection=collection.filter(function(c){return c.id!==id;}); saveCollection(); renderCollection(); refreshLabSelectors();
+  toast("Removed from collection");
+}
+function toggleFav(id){
+  for(var i=0;i<collection.length;i++){ if(collection[i].id===id){ collection[i].fav=!collection[i].fav; break; } }
+  saveCollection(); renderCollection();
+}
+
+/* ============================================================
+   RESEARCH NOTES
+   ============================================================ */
+function renderResearch(){
+  var famList = FAMILY_KEYS.map(function(k){var m=FAMILIES[k];return '<span class="chip fam" style="background:'+m.color+'">'+m.emoji+' '+m.label+'</span>';}).join("");
+  var rules=[
+    ["Fresh lifts heavy","A fresh citrus or aquatic layer makes a rich amber/oud scent more wearable — fresh on top, rich underneath."],
+    ["One dominant, one supporting","Never layer two projection monsters. Pick one star and one support act, or they fight all day."],
+    ["Vanilla softens spice & wood","Sweet vanilla and gourmand notes round off sharp spicy or woody scents."],
+    ["Musk smooths sharpness","Clean musk blurs harsh edges and makes a combo feel polished."],
+    ["Amber adds warmth & depth","A touch of amber gives a fresh scent body and longevity in cooler weather."],
+    ["Use oud carefully","Oud overpowers fast. Keep it to one layer and spray it the most sparingly."],
+    ["Light to heavy","Spray the lighter, fresher scent first as the base; add the deeper scent on top, more sparingly."],
+    ["Season matters","Summer: avoid heavy oud and stacked sweetness. Winter: amber, vanilla, spice, tobacco and oud shine."]
+  ];
+  var clashes=[
+    "Too much sweetness stacked together turns cloying.",
+    "Two heavy oud scents overpower a room.",
+    "Two synthetic-amber bombs can become headache-inducing.",
+    "Loud aquatic over a heavy gourmand can clash.",
+    "Strong leather plus strong oud is too much.",
+    "Multiple beast-mode scents indoors = overkill.",
+    "Too many sprays for the office reads as inconsiderate."
+  ];
+  var gaps=[
+    "Most layering advice is generic and ignores the bottles you actually own.",
+    "Apps rarely score a combo for office-safety, season and clash risk together.",
+    "Bujairami and clone owners get almost no tailored layering guidance.",
+    "Beginners don't know note families, so 'just experiment' isn't helpful.",
+    "People want a spray-count guide, not vague 'layer lightly'."
+  ];
+  document.getElementById("researchBody").innerHTML=
+    '<div class="card pad-lg"><h2 style="margin:0 0 6px">The layering gap</h2><p class="muted" style="margin:0 0 10px">Layering is one of the biggest fragrance trends right now, but advice online is generic and rarely tied to your own shelf. ScentStack turns community-validated rules into a scoring engine that works on the exact bottles you own — including Bujairami and big-name designer/niche scents.</p>'+
+    '<div class="legend">'+gaps.map(function(g){return '<span class="chip">• '+esc(g)+'</span>';}).join("")+'</div></div>'+
+    '<div class="section-title"><h2>Note families in the engine</h2></div><div class="card"><div class="chips">'+famList+'</div></div>'+
+    '<div class="section-title"><h2>Good layering rules</h2></div><div class="grid g-auto">'+
+      rules.map(function(r){return '<div class="card"><h3 style="margin:0 0 4px; font-size:1rem">✅ '+esc(r[0])+'</h3><div class="muted small">'+esc(r[1])+'</div></div>';}).join("")+'</div>'+
+    '<div class="section-title"><h2>Clash warnings</h2></div><div class="card"><div class="layer-list">'+
+      clashes.map(function(c){return '<div class="layer-item"><span>⚠️</span><div>'+esc(c)+'</div></div>';}).join("")+'</div></div>'+
+    '<div class="section-title"><h2>How the score is built</h2></div>'+
+    '<details class="acc"><summary>Scoring inputs</summary><div class="kv"><span>Complementary notes (fresh+rich, vanilla+spice, musk, woody+aquatic)</span><b>Bonus</b></div><div class="kv"><span>Shared family cohesion</span><b>Bonus</b></div><div class="kv"><span>Occasion &amp; season fit</span><b>±</b></div><div class="kv"><span>Vibe match</span><b>±</b></div><div class="kv"><span>Two loud scents / oud overload / sweetness overload / aquatic+gourmand clash</span><b>Penalty</b></div></details>'+
+    '<div class="card note-box why"><b>🧪 Safety first</b>This is layering guidance, not medical or dermatological advice. Fragrance profiles are community-style approximations for layering, not official brand note lists. Always patch-test a new combo on a small area, avoid irritated skin, layer lightly, never mix liquids inside a bottle, and stop immediately if you notice any irritation. No fragrance is safe for every person.</div>'+
+    '<div class="muted small" style="margin-top:10px">Research drew on fragrance-community guides and house listings (Bujairami, Fragrantica-style note pyramids, Reddit r/fragrance, and major designer/niche references).</div>';
+}
+
+/* ============================================================
+   EVENT WIRING
+   ============================================================ */
+function wireEvents(){
+  document.getElementById("themeBtn").addEventListener("click", toggleTheme);
+  document.getElementById("quickRandom").addEventListener("click", randomCombo);
+  document.getElementById("addFragBtn").addEventListener("click", function(){ openFragModal(null); });
+
+  // collection toolbar
+  ["colSearch","colFilter","colSort"].forEach(function(id){ document.getElementById(id).addEventListener("input", renderCollection); });
+  ["dbSearch","dbFilter","dbFam"].forEach(function(id){ document.getElementById(id).addEventListener("input", renderDatabase); });
+
+  // lab + generator
+  document.getElementById("labGenerate").addEventListener("click", runLab);
+  document.getElementById("genRun").addEventListener("click", runGenerator);
+
+  // modal close
+  document.getElementById("modalBg").addEventListener("click", function(e){
+    if(e.target.id==="modalBg" || e.target.getAttribute("data-modal")==="close") closeModal();
+  });
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape") closeModal(); });
+
+  // saved + export buttons
+  document.getElementById("savedExport").addEventListener("click", exportCombosTxt);
+  document.getElementById("savedClear").addEventListener("click", function(){ if(saved.length && confirm("Delete all saved combos?")){ saved=[]; saveSaved(); renderSaved(); toast("Saved combos cleared"); } });
+  document.getElementById("expCombosTxt").addEventListener("click", exportCombosTxt);
+  document.getElementById("expCombosJson").addEventListener("click", function(){ download("scentstack-combos.json", JSON.stringify(saved,null,2)); });
+  document.getElementById("expCombosCopy").addEventListener("click", function(){ copyText(saved.length?saved.map(comboToText).join("\n\n———\n\n"):"No saved combos yet."); });
+  document.getElementById("expColJson").addEventListener("click", function(){ download("scentstack-collection.json", JSON.stringify(collection,null,2)); });
+  document.getElementById("expColCopy").addEventListener("click", function(){ copyText(JSON.stringify(collection,null,2)); });
+  document.getElementById("importBtn").addEventListener("click", importCollection);
+  document.getElementById("resetBtn").addEventListener("click", resetApp);
+
+  // delegated clicks across the app
+  document.body.addEventListener("click", function(e){
+    var t=e.target.closest("[data-act],[data-openlab],[data-savecombo],[data-copycombo],[data-copysaved],[data-delsaved]");
+    if(!t) return;
+    var act=t.getAttribute("data-act");
+    if(act==="edit") openFragModal(t.getAttribute("data-id"));
+    else if(act==="del"){ if(confirm("Remove this fragrance from your collection?")) deleteFrag(t.getAttribute("data-id")); }
+    else if(act==="fav") toggleFav(t.getAttribute("data-id"));
+    else if(act==="add") addToCollection(t.getAttribute("data-id"));
+    else if(act==="addnew") openFragModal(null);
+    else if(act==="lab"){ showScreen("lab"); initLab([t.getAttribute("data-id")]); }
+    if(t.hasAttribute("data-openlab")){
+      var ids=JSON.parse(t.getAttribute("data-openlab")); var occ=t.getAttribute("data-occ");
+      showScreen("lab"); initLab(ids, occ); runLab();
+    }
+    if(t.hasAttribute("data-savecombo")){ saveCombo(JSON.parse(t.getAttribute("data-savecombo"))); }
+    if(t.hasAttribute("data-copycombo")){ copyText(comboToText(JSON.parse(t.getAttribute("data-copycombo")))); }
+    if(t.hasAttribute("data-copysaved")){ var s=saved.filter(function(x){return x.id===t.getAttribute("data-copysaved");})[0]; if(s) copyText(comboToText(s)); }
+    if(t.hasAttribute("data-delsaved")){ saved=saved.filter(function(x){return x.id!==t.getAttribute("data-delsaved");}); saveSaved(); renderSaved(); toast("Combo deleted"); }
+  });
+}
+function exportCombosTxt(){
+  if(!saved.length){ toast("No saved combos to export"); return; }
+  var text="ScentStack — Saved Combos\n=========================\n\n"+saved.map(comboToText).join("\n\n———\n\n")+
+    "\n\nYour fragrance collection stays in your browser. Nothing is uploaded.";
+  download("scentstack-combos.txt", text);
+}
+function importCollection(){
+  var raw=(document.getElementById("importBox").value||"").trim();
+  if(!raw){ toast("Paste collection JSON first"); return; }
+  try{
+    var data=JSON.parse(raw);
+    if(!Array.isArray(data)) throw new Error("not array");
+    var clean=data.filter(function(f){return f && f.name && Array.isArray(f.families);}).map(function(f){
+      return {id:f.id||slug(f.name), name:f.name, brand:f.brand||"Unbranded", type:f.type||"designer",
+        families:f.families, sweet:+f.sweet||0,fresh:+f.fresh||0,warm:+f.warm||0,oud:+f.oud||0,woody:+f.woody||0,
+        strength:+f.strength||1,projection:+f.projection||1,longevity:+f.longevity||1,office:+f.office||0,
+        seasons:f.seasons||[],occasions:f.occasions||[],notes:f.notes||"",fav:!!f.fav};
+    });
+    if(!clean.length) throw new Error("empty");
+    collection=clean; saveCollection(); document.getElementById("importBox").value="";
+    toast("Imported "+clean.length+" fragrances ✓"); renderCollection();
+  }catch(err){ toast("That doesn't look like valid collection JSON"); }
+}
+function resetApp(){
+  if(!confirm("Reset everything? This clears your collection and saved combos and reloads the seed list.")) return;
+  try{ localStorage.removeItem(LS.col); localStorage.removeItem(LS.saved); localStorage.removeItem(LS.seeded); }catch(e){}
+  collection=DATABASE.filter(function(f){return f.seedOwned;}).map(cloneFrag);
+  saved=[]; localStorage.setItem(LS.seeded,"1"); saveCollection(); saveSaved();
+  labInit=false; genInit=false;
+  toast("App reset to seed list ♻"); showScreen("dashboard");
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function init(){
+  loadState(); initTheme(); buildNav(); wireEvents();
+  showScreen("dashboard");
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
